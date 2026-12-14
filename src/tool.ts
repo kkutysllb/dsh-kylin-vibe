@@ -6,9 +6,10 @@
  */
 
 import { approvalPolicyOf, callerFrom, sandboxModeOf, type ApprovalPolicy, type SandboxMode, type ToolCaller } from './adapter.ts'
-import { ERROR_CODES, GraphRagError, type EvidencePack, type ErrorCode, type IndexReport, type IndexStatus, type Subgraph } from './core/types.ts'
+import { ERROR_CODES, GraphRagError, type EvidencePack, type ErrorCode, type IndexReport, type IndexStatus, type KnowledgeBase, type Subgraph } from './core/types.ts'
 import type { GraphRagProvider, GraphRagService, IndexOptions, KbRef } from './index.ts'
 import type { Context } from '@deepseek-ai/cordis'
+import { formatKbCatalog } from './kb-catalog.ts'
 
 // ── 错误码 → 模型可读短文案（0204 §5）──────────────────────────────────────
 
@@ -386,6 +387,15 @@ export function approvalDecision(
 
 export const ANNOUNCEMENT = `本工作区已启用 dsh-kylin-vibe 插件（知识图谱检索）：把授权语料索引成实体-关系-社区图谱，供任务推理时做结构化检索。工具：graphrag_query（local=关系性问题 / global=全局架构问题）、graphrag_graph（多跳遍历，影响面分析 direction=in）、graphrag_status（覆盖与新鲜度）、graphrag_index（建图/增量更新，需审批）、graphrag_forget（遗忘，需审批）。三个非显然约束：① 引用结论必须落到返回 chunks 的原文位置（path+lines），communities 摘要是 LLM 二手信息仅供参考；② graphrag_status 显示陈旧度高时先 graphrag_index 增量更新再检索；③ 精确文本查找仍优先 grep/glob，图谱解决的是"关联/全局"类问题。`
 
+/** 能力公告 + 动态知识库目录。kbs=undefined 表示 provider 读取失败/未就绪
+ * （例如多 provider 未 pin），仅给可操作提示，不让系统提示组装抛错。 */
+export function announcementText(kbs: readonly KnowledgeBase[] | undefined, cwd?: string): string {
+  if (kbs === undefined) {
+    return `${ANNOUNCEMENT}\n\n当前无法读取知识库名单（GraphRAG provider 未就绪或未指定 provider）；可用 graphrag_status 重试或检查插件配置。`
+  }
+  return `${ANNOUNCEMENT}\n\n${formatKbCatalog(kbs, cwd)}`
+}
+
 // ── 宿主 agent 注册表兼容（DSH ≥0.2.2-rc.2 / QiLin 3.x）─────────────────────
 
 /** 注册表读取面：只读探测，永不让 apply 因宿主版本抛错。
@@ -447,7 +457,22 @@ export function apply(ctx: Context, config: ToolConfig = {}): void {
   const agentTools = new Map<string, () => void>()
   const owned: Array<() => void> = []
 
-  owned.push(ctx.systemPrompt!.section({ name: `plugin:${name}`, order: 210, text: ANNOUNCEMENT }))
+  // 0207 §2.3：公告随知识库名单/范围动态更新。systemPrompt.section 的 text
+  // 接受函数：宿主每个模型步组装时调用（带着 session），所以面板或 agent
+  // 新建/改名/改授权范围/删除知识库后，下一步即生效，无需重载插件或重开会话。
+  owned.push(ctx.systemPrompt!.section({
+    name: `plugin:${name}`,
+    order: 210,
+    text: (assembly) => {
+      try {
+        const provider = service.resolve(config.providerPin) as GraphRagProvider
+        const cwd = assembly?.session?.header?.cwd
+        return announcementText(provider.listKbs(), typeof cwd === 'string' ? cwd : undefined)
+      } catch {
+        return announcementText(undefined)
+      }
+    },
+  }))
 
   const mountTools = (agent: unknown): void => {
     const scoped = agent as { id?: unknown; session?: { id?: unknown }; ctx?: Context }

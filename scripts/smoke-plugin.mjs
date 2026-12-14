@@ -87,7 +87,12 @@ assert.deepEqual(registered.tools, [
   'graphrag_query', 'graphrag_graph', 'graphrag_status', 'graphrag_index', 'graphrag_forget',
 ], '5 工具应挂到根 agent scoped runtime')
 assert.equal(registered.sections.length, 1, '公告段应注入')
-assert.ok(registered.sections[0].text.includes('graphrag_query'))
+const announcement = typeof registered.sections[0].text === 'function'
+  ? registered.sections[0].text({ session: { header: { cwd: '/ws' } } })
+  : registered.sections[0].text
+assert.ok(announcement.includes('graphrag_query'))
+assert.ok(announcement.includes('冒烟库'), '动态公告应包含现有知识库名单')
+assert.ok(announcement.includes('当前知识库名单'), '动态公告应注入知识库目录段')
 
 // ── 3b. rpc 通道：provider 未注册也必须先注册路由（v0.1.5 热安装修复）──────
 

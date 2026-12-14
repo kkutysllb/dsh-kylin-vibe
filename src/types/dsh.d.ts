@@ -63,8 +63,15 @@ declare module '@deepseek-ai/cordis' {
     readonly logger?: { warn(msg: string): void }
     /** 工具注册服务（宿主注入）。 */
     readonly tools?: { register(def: unknown): () => void }
-    /** 系统提示词分段注入（宿主注入）。 */
-    readonly systemPrompt?: { section(s: { readonly name: string; readonly order: number; readonly text: string }): () => void }
+    /** 系统提示词分段注入（宿主注入）。text 可以是函数：宿主每个模型步
+     * 组装时以 { session } 调用，用于动态内容（DSH 0.3.0-rc.2 契约）。 */
+    readonly systemPrompt?: {
+      section(s: {
+        readonly name: string
+        readonly order: number
+        readonly text: string | ((context: { readonly session?: { readonly header?: { readonly cwd?: string } } }) => string)
+      }): () => void
+    }
     /** agent 注册表（宿主注入）。 */
     readonly agents?: {
       roots(): readonly unknown[]
