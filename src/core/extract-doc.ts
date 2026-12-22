@@ -13,6 +13,8 @@ import { readFileSync } from 'node:fs'
 
 import { unzipSync, strFromU8 } from 'fflate'
 
+import { estimateTokens } from './chunker.ts'
+
 export type DocExtractResult =
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'unsupported'; readonly reason: string }
@@ -106,6 +108,40 @@ function slideNo(name: string): number {
 
 // ── XLSX：xl/sharedStrings.xml + xl/worksheets/sheetN.xml 行列重建 ──────────
 
+/** 尽力从 workbook.xml + workbook.xml.rels 读「sheetN.xml → 真实表名」；失败返回空表。 */
+function sheetNameMap(files: Record<string, Uint8Array>): Map<string, string> {
+  const out = new Map<string, string>()
+  const wb = files['xl/workbook.xml']
+  const rels = files['xl/_rels/workbook.xml.rels']
+  if (wb === undefined || rels === undefined) return out
+  try {
+    const idToTarget = new Map<string, string>()
+    const relRe = /<Relationship\b[^>]*>/g
+    let relM: RegExpExecArray | null
+    while ((relM = relRe.exec(strFromU8(rels!))) !== null) {
+      const tag = relM[0]
+      const id = tag.match(/\bId="([^"]+)"/)?.[1]
+      const target = tag.match(/\bTarget="([^"]+)"/)?.[1]
+      if (id !== undefined && target !== undefined) idToTarget.set(id, target.replace(/^\//, ''))
+    }
+    const sheetRe = /<sheet\b[^>]*>/g
+    let shM: RegExpExecArray | null
+    while ((shM = sheetRe.exec(strFromU8(wb!))) !== null) {
+      const tag = shM[0]
+      const name = tag.match(/\bname="([^"]+)"/)?.[1]
+      const rid = tag.match(/\br:id="([^"]+)"/)?.[1]
+      if (name !== undefined && rid !== undefined) {
+        const target = idToTarget.get(rid)
+        if (target !== undefined) {
+          const path = target.startsWith('xl/') ? target : `xl/${target}`
+          out.set(path, decodeXmlEntities(name))
+        }
+      }
+    }
+  } catch { /* 回落「工作表 N」 */ }
+  return out
+}
+
 function extractXlsx(files: Record<string, Uint8Array>): string {
   // 共享字符串表（可选部件）
   let shared: string[] = []
@@ -118,14 +154,18 @@ function extractXlsx(files: Record<string, Uint8Array>): string {
     while ((m = siRe.exec(sst)) !== null) shared.push(xmlTexts(m[1]!, 't').join(''))
   }
 
+  const names = sheetNameMap(files)
   const sheetNames = Object.keys(files)
     .filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n))
     .sort((a, b) => sheetNo(a) - sheetNo(b))
   const pages: string[] = []
   const MAX_ROWS = 2000
+  // 行组分块参数（0302 P3：表头内联 + 按行组分块，参考 LlamaIndex/Unstructured 通行做法）
+  const MAX_ROWS_PER_CHUNK = 100
+  const MAX_TOKENS_PER_CHUNK = 600
   for (const name of sheetNames) {
     const xml = strFromU8(files[name]!)
-    const rows: string[] = []
+    const rows: string[][] = []
     const rowRe = /<row(?:\s[^>]*)?>([\s\S]*?)<\/row>/g
     let rm: RegExpExecArray | null
     while ((rm = rowRe.exec(xml)) !== null && rows.length < MAX_ROWS) {
@@ -143,12 +183,48 @@ function extractXlsx(files: Record<string, Uint8Array>): string {
         else text = decodeXmlEntities(value ?? '')
         cells.push(text.trim())
       }
-      if (cells.some(c => c !== '')) rows.push(cells.join(' | '))
+      if (cells.some(c => c !== '')) rows.push(cells)
     }
-    if (rows.length > 0) {
-      const truncated = rows.length >= MAX_ROWS ? `\n[超过 ${MAX_ROWS} 行已截断]` : ''
-      pages.push(`[工作表 ${sheetNo(name)}]\n${rows.join('\n')}${truncated}`)
+    if (rows.length === 0) continue
+    const sheetTitle = names.get(name) ?? String(sheetNo(name))
+    const truncated = rows.length >= MAX_ROWS ? `\n[仅处理前 ${MAX_ROWS} 行]` : ''
+    // 无表头/单行表：原样输出（旧行为）
+    if (rows.length <= 1) {
+      pages.push(`[工作表 ${sheetTitle}]\n${rows[0]!.join(' | ')}${truncated}`)
+      continue
     }
+    // 第 1 行 = 表头；空列名回落「列K」（K 为 1 起列序）
+    const header = rows[0]!.map((h, i) => (h !== '' ? h : `列${i + 1}`))
+    const headerLine = header.join(' | ')
+    const dataRows = rows.slice(1).map(cells => {
+      return cells
+        .map((v, i) => (v !== '' ? `${header[i] ?? `列${i + 1}`}: ${v}` : ''))
+        .filter(s => s !== '')
+        .join(' | ')
+    }).filter(line => line !== '')
+    // 行组分块：≤100 行且累计 ≤600 token，块间空行（交给 chunkText 的块边界）
+    const chunks: string[][] = []
+    let cur: string[] = []
+    let curTokens = 0
+    for (const line of dataRows) {
+      const t = estimateTokens(line)
+      if (cur.length > 0 && (cur.length >= MAX_ROWS_PER_CHUNK || curTokens + t > MAX_TOKENS_PER_CHUNK)) {
+        chunks.push(cur)
+        cur = []
+        curTokens = 0
+      }
+      cur.push(line)
+      curTokens += t
+    }
+    if (cur.length > 0) chunks.push(cur)
+    let rowCursor = 1
+    const blocks = chunks.map(c => {
+      const from = rowCursor + 1
+      rowCursor += c.length
+      const to = rowCursor
+      return `[工作表 ${sheetTitle}] 第 ${from}–${to} 行\n${headerLine}\n${c.join('\n')}`
+    })
+    pages.push(blocks.join('\n\n') + truncated)
   }
   return pages.join('\n\n')
 }

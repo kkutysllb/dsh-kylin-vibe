@@ -29,10 +29,43 @@ function globToRegExp(pattern: string): RegExp {
   return new RegExp(`^${esc}$`)
 }
 
-export const DEFAULT_EXCLUDES: readonly string[] = [
+/** 安全层（F1）：凭据与依赖目录，默认拒绝且不可通过 excludes 撤销。 */
+export const HARD_EXCLUDES: readonly string[] = [
   '.git', 'node_modules', '.DS_Store',
   '.env', '.env.*', '*.pem', '*secret*', '*credential*', '*credentials*',
 ]
+
+/** 噪音层（F1，docs 计划 §F1 85 行清单）：构建产物/编译物/音视频/归档字体/日志备份。 */
+export const NOISE_EXCLUDES: readonly string[] = [
+  // 目录
+  'build', 'dist', 'out', 'coverage', '__pycache__', '.venv', 'venv', '.next', '.nuxt', '.turbo', '.svelte-kit', 'target',
+  // 编译物
+  '*.pyc', '*.class', '*.o', '*.so', '*.dylib', '*.dll', '*.exe', '*.map', '*.min.js',
+  // 音视频（永不可抽取）
+  '*.mp3', '*.wav', '*.m4a', '*.mp4', '*.mov', '*.webm', '*.mkv',
+  // 归档/字体
+  '*.zip', '*.tar', '*.gz', '*.tgz', '*.7z', '*.woff', '*.woff2', '*.ttf', '*.otf', '*.ico',
+  // 日志与备份
+  '*.log', '*.bak', '*.bak-*', '*~',
+]
+
+export const DEFAULT_EXCLUDES: readonly string[] = [...HARD_EXCLUDES, ...NOISE_EXCLUDES]
+
+/** 合并用户 excludes 与默认值：`!pattern` 按**模式原文**精确移除一个噪音层默认
+ * （如 `!build`、`!*.log`）；对安全层无效。非 `!` 项追加（去重）。 */
+export function resolveExcludes(excludes: readonly string[] = []): readonly string[] {
+  const result = [...DEFAULT_EXCLUDES]
+  for (const raw of excludes) {
+    if (raw.startsWith('!')) {
+      const pattern = raw.slice(1)
+      const i = result.indexOf(pattern)
+      if (i >= 0 && NOISE_EXCLUDES.includes(pattern)) result.splice(i, 1)
+      continue
+    }
+    if (!result.includes(raw)) result.push(raw)
+  }
+  return result
+}
 
 function isExcluded(name: string, patterns: readonly RegExp[]): boolean {
   return patterns.some(re => re.test(name))
@@ -46,7 +79,7 @@ export function scanRoots(
   excludes: readonly string[] = DEFAULT_EXCLUDES,
 ): ScanResult {
   const authReal = authorized.map(a => realpathSync(a))
-  const patterns = [...new Set([...DEFAULT_EXCLUDES, ...excludes])].map(globToRegExp)
+  const patterns = resolveExcludes(excludes).map(globToRegExp)
   const files: FileFact[] = []
   const rejected: { root: string; reason: string }[] = []
 

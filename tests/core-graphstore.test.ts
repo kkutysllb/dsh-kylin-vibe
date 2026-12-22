@@ -252,6 +252,20 @@ describe('事务与恢复', () => {
     assert.equal(batches.find(b => b.id === b2)?.status, 'aborted')
     assert.equal(batches.find(b => b.id === b1)?.status, 'done')
   })
+
+  test('recoverInterruptedBatches(olderThanMs)：只收敛足够老的 running 批次（F2）', () => {
+    const bNew = store.startBatch(1)
+    const bOld = store.startBatch(2)
+    // 直改 started_at：把 bOld 回拨 1 小时（db 为私有，测试内显式断言访问）
+    const raw = (store as unknown as { db: { prepare: (sql: string) => { run: (...v: unknown[]) => unknown } } }).db
+    raw.prepare('UPDATE extraction_batch SET started_at=? WHERE id=?').run(BigInt(Date.now() - 3_600_000), BigInt(bOld))
+    assert.equal(store.recoverInterruptedBatches(3_600_000), 1)
+    assert.equal(store.listBatches().find(b => b.id === bOld)?.status, 'aborted')
+    assert.equal(store.listBatches().find(b => b.id === bNew)?.status, 'running')
+    // 默认 0：保持既有语义，所有 running 一律收敛
+    assert.equal(store.recoverInterruptedBatches(), 1)
+    assert.equal(store.listBatches().find(b => b.id === bNew)?.status, 'aborted')
+  })
 })
 
 describe('隔离区', () => {
@@ -290,6 +304,32 @@ describe('forget 级联', () => {
     assert.ok(store.getEntity('用户服务'))
     // 关系因零证据被删
     assert.equal(store.allRelations().filter(r => r.type === 'uses' && r.srcId === store.getEntity('用户服务')?.id).length, 0)
+  })
+
+  test('forget(file)：仅本文件证据的关系计入 deleted.relations；跨文件证据的关系不计（M2）', () => {
+    const a = seedFile('m2a.md', '营销服务使用订单服务，订单服务使用库存服务')
+    const b = seedFile('m2b.md', '订单服务使用库存服务（复核）')
+    // 实体名加 M2 前缀：避免与共享 store 中此前测试的同名关系证据串扰
+    const ents = ['M2营销服务', 'M2订单服务', 'M2库存服务'].map(n => ({ normName: n, name: n, type: 'module' as const, description: null, confidence: 0.8 }))
+    // A：跨文件共享关系（订单→库存，证据在 A 与 B）+ A 独有关系（营销→订单）
+    store.applyExtraction(delta(a.sourceId, a.chunkId, ents, [
+      { srcNorm: 'M2订单服务', dstNorm: 'M2库存服务', type: 'uses', description: null, confidence: 0.8 },
+      { srcNorm: 'M2营销服务', dstNorm: 'M2订单服务', type: 'uses', description: null, confidence: 0.8 },
+    ], []))
+    // B：共享关系再补一条证据
+    store.applyExtraction(delta(b.sourceId, b.chunkId, ents.filter(e => e.normName !== 'M2营销服务'), [
+      { srcNorm: 'M2订单服务', dstNorm: 'M2库存服务', type: 'uses', description: null, confidence: 0.8 },
+    ], []))
+    // 共享 store：用相对量断言（此前测试遗留关系不计）
+    const base = store.counts().relations
+
+    const rep = store.forget({ kind: 'file', path: 'm2a.md' })
+    assert.equal(rep.deleted.relations, 1, '只删「证据全部来自 A」的 M2营销→M2订单')
+    assert.equal(store.counts().relations, base - 1, '跨文件证据的 M2订单→M2库存仍存活')
+
+    const rep2 = store.forget({ kind: 'file', path: 'm2b.md' })
+    assert.equal(rep2.deleted.relations, 1)
+    assert.equal(store.counts().relations, base - 2)
   })
 
   test('forget(entity)：级联删除关系与 mention', () => {

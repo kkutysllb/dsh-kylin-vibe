@@ -443,7 +443,21 @@ export class LocalGraphRagProvider implements GraphRagProvider {
   }
 
   progress(kbId: string): IndexProgress | null {
-    return this.progressRecords.get(kbId) ?? null
+    const rec = this.progressRecords.get(kbId) ?? null
+    // F2 兜底：本进程无活跃索引记录时，顺手收敛残留 running 僵尸批次（0302 §3#2）
+    try {
+      this.convergeStale(this.resolveKb({ id: kbId }))
+    } catch { /* 未知 kb / 打开库失败：不影响进度查询 */ }
+    return rec
+  }
+
+  /** 本进程无活跃内存记录（或记录已终态）时，把库内残留 running 批次收敛为 aborted。 */
+  private convergeStale(kb: KnowledgeBase): void {
+    const rec = this.progressRecords.get(kb.id)
+    if (rec !== undefined && rec.phase !== 'done' && rec.phase !== 'error') return
+    try {
+      this.storeOf(kb).recoverInterruptedBatches()
+    } catch { /* 打开库失败不影响调用方主路径 */ }
   }
 
   cancelIndex(kbId: string): boolean {
@@ -457,6 +471,7 @@ export class LocalGraphRagProvider implements GraphRagProvider {
 
   private statusOf(kb: KnowledgeBase): IndexStatus {
     const store = this.storeOf(kb)
+    this.convergeStale(kb)
     const sources = store.listSources()
     const c = store.counts()
     return {

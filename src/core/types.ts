@@ -345,6 +345,8 @@ export interface IndexReport {
   readonly cost: { readonly llmCalls: number; readonly tokensIn: number; readonly tokensOut: number }
   readonly quarantined: number
   readonly aborted: boolean
+  /** F2：阶段 G 单社区摘要失败数（成功轮省略为 0 语义） */
+  readonly summariesFailed?: number
 }
 
 export type ForgetTarget =

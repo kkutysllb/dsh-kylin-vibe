@@ -523,3 +523,59 @@ describe('apply 挂载接线（seam → 工具面）', () => {
     assert.equal(stub.registered.agentTools.length, 5, '子代理不属于根集，不应再挂 5 个工具')
   })
 })
+
+/** M4 pre-execute 契约测试：钉住宿主 waterfall 契约的三条依赖（0302 §3 #6）。
+ * 宿主契约（PreToolDecision 四态 + Stability「不拥有决策必须 return next()」）
+ * 若变化，以下测试应首先失败。 */
+describe('pre-execute 契约（M4：先 next 后决策 / 非 allow 透传）', () => {
+  function hookOf(): (exec: unknown, next: () => Promise<{ kind: string }>) => Promise<unknown> {
+    const stub = hostStub()
+    ;(stub.ctx as unknown as { graphrag?: unknown }).graphrag = service
+    applyTools(stub.ctx, {})
+    const hook = stub.listeners.get('tools/pre-execute') as never
+    assert.equal(typeof hook, 'function', 'pre-execute 钩子未挂载')
+    return hook
+  }
+  const indexExec = (): unknown => ({
+    name: 'graphrag_index', arguments: {}, signal: new AbortController().signal,
+    agent: { session: { id: 'sess-1', header: { cwd: '/ws' } } },
+  })
+
+  test('downstream 为 deny/cancel/ask 时原样透传（宿主 Stability：不拥有决策）', async () => {
+    const hook = hookOf()
+    for (const kind of ['deny', 'cancel', 'ask']) {
+      const downstream = { kind, reason: 'upstream says no' }
+      const out = await hook(indexExec(), async () => downstream)
+      assert.deepEqual(out, downstream, `kind=${kind} 必须原样透传，不得改写`)
+    }
+  })
+
+  test('next 恰好调用一次，且先于决策逻辑（顺序标记）', async () => {
+    const hook = hookOf()
+    const order: string[] = []
+    const decision = await hook(indexExec(), async () => {
+      order.push('next')
+      return { kind: 'allow' }
+    })
+    // 决策发生顺序：先 next（downstream），后本钩子的审批决策（ask）
+    order.push('decision')
+    assert.deepEqual(order, ['next', 'decision'], '必须先取 downstream 再做决策')
+    assert.equal((decision as { kind: string }).kind, 'ask')
+  })
+
+  test('next 返回 deny 时钩子原样返回该 deny，不被改写成 ask', async () => {
+    const hook = hookOf()
+    const out = await hook(indexExec(), async () => ({ kind: 'deny', reason: 'upstream' }))
+    assert.deepEqual(out, { kind: 'deny', reason: 'upstream' })
+  })
+
+  test('纯函数 approvalDecision 不感知 downstream：同参数下决策只由 mounted/gate 决定', () => {
+    const signal = new AbortController().signal
+    const exec = { name: 'graphrag_forget', arguments: { target: { kind: 'graph' } }, signal }
+    // 决策函数是 downstream 无关的纯函数（升级值），透传职责完全在钩子层：
+    // 两次调用结果一致，且不被任何「downstream」字段影响（签名里就没有）。
+    assert.deepEqual(approvalDecision(exec, true), approvalDecision(exec, true))
+    assert.equal((approvalDecision(exec, true) as { kind: string }).kind, 'ask')
+    assert.equal(approvalDecision(exec, false), undefined)
+  })
+})

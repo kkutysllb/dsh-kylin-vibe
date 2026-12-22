@@ -12,6 +12,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { callerFrom, llmCompleterOf, resolveDataDir, watchSessionRoutes, workspaceDir } from '../src/adapter.ts'
 import { GraphRagServiceImpl, type GraphRagProvider } from '../src/index.ts'
 import { clampConfig, declaredKbsOf, LocalGraphRagProvider } from '../src/provider.ts'
+import { SqliteGraphStore } from '../src/core/graphstore.ts'
 import { GraphRagError, type EvidencePack, type ForgetReport, type IndexReport, type IndexStatus, type Subgraph } from '../src/core/types.ts'
 import type { LlmCompleter } from '../src/core/extractor.ts'
 
@@ -537,5 +538,76 @@ describe('审计修复：cwd 默认解析 + global LLM 打分器', () => {
     assert.equal(out.llmCalls, 2)
     assert.ok(out.scores[0] === 9)
     assert.ok(typeof out.scores[2] === 'number' && out.scores[2]! >= 0) // 坏批回落词法分
+  })
+})
+
+describe('F2 僵尸批次收敛（progress/status 兜底，0302 §4 F2）', () => {
+  let dir: string
+
+  before(() => {
+    dir = mkdtempSync(join(tmpdir(), 'graphrag-stale-'))
+    mkdirSync(join(dir, 'docs'), { recursive: true })
+    writeFileSync(join(dir, 'docs', 'a.md'), '订单服务使用库存服务。')
+  })
+  after(() => { rmSync(dir, { recursive: true, force: true }) })
+
+  let seq = 0
+  const makeProvider = (llm: LlmCompleter): LocalGraphRagProvider => {
+    seq++
+    return new LocalGraphRagProvider(clampConfig({ dataDir: join(dir, `state-${seq}`) }), { ctx: null, llm })
+  }
+  /** 直开库连接，预置一个 running 批次（模拟跨进程残留僵尸）。 */
+  const seedRunningBatch = (kbId: string): SqliteGraphStore => {
+    const kbDir = join(dir, `state-${seq}`, 'kbs', kbId)
+    mkdirSync(kbDir, { recursive: true })
+    const st = new SqliteGraphStore(join(kbDir, 'graphrag.db'))
+    st.startBatch(1)
+    return st
+  }
+
+  test('预置 running 批次 + 无内存记录 → progress() 后收敛为 aborted', () => {
+    const p = makeProvider(oracleLlm)
+    try {
+      const kb = p.createKb({ name: '僵尸库1', roots: [join(dir, 'docs')] })
+      const st = seedRunningBatch(kb.id)
+      assert.equal(p.progress(kb.id), null)
+      assert.equal(st.listBatches().find(b => b.status === 'running'), undefined)
+      assert.equal(st.listBatches().at(-1)?.status, 'aborted')
+      st.close()
+    } finally { p.dispose() }
+  })
+
+  test('预置 running 批次 + 无内存记录 → status() 后收敛为 aborted', async () => {
+    const p = makeProvider(oracleLlm)
+    try {
+      const kb = p.createKb({ name: '僵尸库2', roots: [join(dir, 'docs')] })
+      const st = seedRunningBatch(kb.id)
+      await p.status({ id: kb.id })
+      assert.equal(st.listBatches().find(b => b.status === 'running'), undefined)
+      st.close()
+    } finally { p.dispose() }
+  })
+
+  test('有活跃内存记录时不收敛；记录结束后下次 progress 收敛残留', async () => {
+    let release!: () => void
+    const gate = new Promise<void>(r => { release = r })
+    const blocking: LlmCompleter = { complete: async () => { await gate; return JSON.stringify({ entities: [], relations: [] }) } }
+    const p = makeProvider(blocking)
+    try {
+      const kb = p.createKb({ name: '活跃库', roots: [join(dir, 'docs')] })
+      const st = seedRunningBatch(kb.id)
+      assert.equal(p.indexBackground({ id: kb.id }, {}).started, true)
+      assert.ok(p.progress(kb.id) !== null)
+      assert.ok(st.listBatches().some(b => b.status === 'running'), '活跃记录期间残留 running 不被动')
+      release()
+      let phase = p.progress(kb.id)?.phase
+      for (let i = 0; i < 100 && phase !== 'done'; i++) {
+        await new Promise(r => setTimeout(r, 20))
+        phase = p.progress(kb.id)?.phase
+      }
+      assert.equal(phase, 'done')
+      assert.equal(st.listBatches().some(b => b.status === 'running'), false, '结束后残留 running 收敛')
+      st.close()
+    } finally { p.dispose() }
   })
 })

@@ -77,10 +77,10 @@ describe('ingest 扩展名路由（二进制文档/图片/旧格式）', () => {
     const img = store.listSources().find(s => s.path === 'img/diagram.png')
     assert.equal(img?.state, 'failed')
 
-    // exe：NUL 启发 → skipped-binary
-    assert.equal(store.listSources().find(s => s.path === 'app.exe')?.state, 'failed')
+    // exe：F1 噪音层排除（*.exe）——扫描阶段即拦下，不入库、无 source 记录
+    assert.equal(store.listSources().find(s => s.path === 'app.exe'), undefined)
 
-    assert.ok(report.files.skipped >= 3, `旧格式+图片+二进制计入 skipped（实际 ${report.files.skipped}）`)
+    assert.ok(report.files.skipped >= 2, `旧格式+图片计入 skipped（实际 ${report.files.skipped}）`)
   })
 
   test('第二轮（注入 vision）：图片走视觉抽取合并入图', async () => {
@@ -113,5 +113,23 @@ describe('ingest 扩展名路由（二进制文档/图片/旧格式）', () => {
     // 实体真正入图
     assert.ok(store.allEntities().some(e => e.name === '图中网管中心'))
     assert.ok(store.allEntities().some(e => e.name === '能力画像'))
+  })
+
+  test('第三轮（vision 失败）：新图片进隔离区，source=quarantined（M2）', async () => {
+    writeFileSync(join(dir, 'img', 'bad.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1]))
+    const failing: VisionCompleter = {
+      async save() { return { refId: 2 } },
+      async complete() { throw new Error('VLM 不可用') },
+    }
+    const report = await runIngest(store, {
+      authorizedRoots: [dir],
+      extract: { minConfidence: 0.6, repairRetries: 0 },
+    }, { llm: oracleLlm({ n: 0 }), summarize, vision: failing })
+
+    const img = store.listSources().find(s => s.path === 'img/bad.png')
+    assert.equal(img?.state, 'quarantined')
+    const q = store.quarantineList()
+    assert.ok(q.some(e => e.errorCode === 'LLM_ERROR' && e.rawInput.includes('img/bad.png')), '图片失败行落隔离区')
+    assert.ok(report.quarantined >= 1)
   })
 })

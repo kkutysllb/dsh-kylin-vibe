@@ -8,6 +8,7 @@
 
 import { z } from 'zod'
 
+import { estimateTokens } from './chunker.ts'
 import { ENTITY_TYPES, RELATION_TYPES, GraphRagError, normName, type EntityType, type ExtractedItem, type RelationType } from './types.ts'
 
 // ── LLM 抽象 ─────────────────────────────────────────────────────────────────
@@ -24,7 +25,7 @@ export const EXTRACTION_SYSTEM = `你是代码库知识抽取器。从给定文�
 - 只抽取文本中有明确依据的项；不确定就不抽（宁缺勿滥）
 - 每项给 confidence，取值 0.6 / 0.8 / 1.0
 - 关系类型（封闭集）：${RELATION_TYPES.join(', ')}
-输出：仅输出 JSON，无其他文本。模式：
+输出：仅输出一个 JSON 对象，第一个字符必须是 {，最后一个字符必须是 }；不要输出思考过程或解释。关系类型优先选具体类型（defines/uses/calls/imports/depends_on/configures/tests）；relates_to 仅在确实无更具体类型时使用。模式：
 {"entities":[{"n":"名称","t":"类型","d":"≤40字描述","c":0.8}],"relations":[{"s":"源名","r":"类型","o":"目标名","d":"≤40字描述","c":0.8}]}`
 
 export function buildExtractionUser(chunkText: string, sourcePath: string): string {
@@ -32,6 +33,10 @@ export function buildExtractionUser(chunkText: string, sourcePath: string): stri
 }
 
 // ── 输出解析（纯函数）───────────────────────────────────────────────────────
+
+/** 修复重试 system：要求仅输出纯 JSON（0302 F3）。 */
+const REPAIR_SYSTEM = '你的上一次输出不是纯 JSON。仅输出一个 JSON 对象：第一个字符必须是 {' +
+  '，最后一个字符必须是 }。不要解释，不要思考过程，不要 markdown 围栏。'
 
 /** 剥离 markdown 围栏与前后杂文（对话式模型常见）。 */
 export function stripFences(raw: string): string {
@@ -44,6 +49,59 @@ export function stripFences(raw: string): string {
   const last = s.lastIndexOf('}')
   if (first >= 0 && last > first) s = s.slice(first, last + 1)
   return s.trim()
+}
+
+/** 字符串感知的括号配平扫描：从最后一个 `{` 向前逐个候选起点，
+ * 收集所有配平且 JSON.parse 成功的候选子串，返回其中最长者
+ * （即最外层对象——嵌套内层对象也配平，不能提前返回）；
+ * 全失败返回 null。覆盖：前置独白含花括号、尾部截断、多个 JSON 块。 */
+export function extractJsonObject(raw: string): string | null {
+  const lastBrace = raw.lastIndexOf('{')
+  if (lastBrace < 0) return null
+  let best: string | null = null
+  for (let start = lastBrace; start >= 0; start--) {
+    if (raw[start] !== '{') continue
+    let depth = 0
+    let inString = false
+    let escaped = false
+    for (let i = start; i < raw.length; i++) {
+      const ch = raw[i]
+      if (inString) {
+        if (escaped) escaped = false
+        else if (ch === '\\') escaped = true
+        else if (ch === '"') inString = false
+        continue
+      }
+      if (ch === '"') { inString = true; continue }
+      if (ch === '{') depth++
+      else if (ch === '}') {
+        depth--
+        if (depth === 0) {
+          const candidate = raw.slice(start, i + 1)
+          try { JSON.parse(candidate) } catch { break }
+          if (best === null || candidate.length > best.length) best = candidate
+          break
+        }
+      }
+    }
+  }
+  return best
+}
+
+/** 宽容解析：先剥围栏 JSON.parse，失败再走 extractJsonObject 扫描；
+ * 都失败抛最后一次错误。 */
+export function parseLoose(raw: string): unknown {
+  let firstError: string
+  try {
+    return JSON.parse(stripFences(raw))
+  } catch (err) {
+    firstError = err instanceof Error ? err.message : String(err)
+  }
+  const obj = extractJsonObject(raw)
+  if (obj !== null) {
+    try { return JSON.parse(obj) } catch { /* 理论上不可达（extractJsonObject 已验证） */ }
+  }
+  throw new Error(firstError)
 }
 
 const RawEntity = z.object({
@@ -129,7 +187,7 @@ export const VISION_SYSTEM = `你是图片知识抽取器。观察图片内容�
 - 实体名使用图片中出现的原文；表格截图按行列抽取实体并建立关系
 - 每项给 confidence，取值 0.6 / 0.8 / 1.0
 - 关系类型（封闭集）：${RELATION_TYPES.join(', ')}
-输出：仅输出 JSON，无其他文本。模式：
+输出：仅输出一个 JSON 对象，第一个字符必须是 {，最后一个字符必须是 }；不要输出思考过程或解释。关系类型优先选具体类型（defines/uses/calls/imports/depends_on/configures/tests）；relates_to 仅在确实无更具体类型时使用。模式：
 {"entities":[{"n":"名称","t":"类型","d":"≤40字描述","c":0.8}],"relations":[{"s":"源名","r":"类型","o":"目标名","d":"≤40字描述","c":0.8}]}`
 
 /** 宿主无关的视觉补全抽象：save 上传图片得到不透明引用，complete 携图补全。
@@ -150,52 +208,61 @@ export async function extractImage(
 ): Promise<ExtractChunkResult> {
   const minConfidence = opts.minConfidence ?? 0.6
   const retries = opts.repairRetries ?? 1
+  // M2 成本口径：inputTokens/outputTokens 在 extractor 内按真实 prompt/输出估算
+  let inputTokens = 0
+  let outputTokens = 0
   let ref: unknown
   try {
     ref = await vision.save(image)
   } catch (err) {
-    return { ok: false, errorCode: 'LLM_ERROR', detail: `图片上传失败：${err instanceof Error ? err.message : String(err)}`, rawOutput: null, llmCalls: 0 }
+    return { ok: false, errorCode: 'LLM_ERROR', detail: `图片上传失败：${err instanceof Error ? err.message : String(err)}`, rawOutput: null, llmCalls: 0, inputTokens: 0, outputTokens: 0 }
   }
 
   let raw: string
+  const user = `来源：${sourcePath}\n\n请观察这张图片并抽取实体与关系。`
+  inputTokens = estimateTokens(VISION_SYSTEM) + estimateTokens(user)
   try {
-    raw = await vision.complete(VISION_SYSTEM, `来源：${sourcePath}\n\n请观察这张图片并抽取实体与关系。`, ref, signal)
+    raw = await vision.complete(VISION_SYSTEM, user, ref, signal)
   } catch (err) {
-    return { ok: false, errorCode: 'LLM_ERROR', detail: err instanceof Error ? err.message : String(err), rawOutput: null, llmCalls: 1 }
+    return { ok: false, errorCode: 'LLM_ERROR', detail: err instanceof Error ? err.message : String(err), rawOutput: null, llmCalls: 1, inputTokens, outputTokens: 0 }
   }
   let llmCalls = 1
+  outputTokens = estimateTokens(raw)
 
   let lastError = ''
   for (let attempt = 0; attempt <= retries; attempt++) {
-    if (signal?.aborted) return { ok: false, errorCode: 'LLM_ERROR', detail: 'aborted', rawOutput: raw, llmCalls }
+    if (signal?.aborted) return { ok: false, errorCode: 'LLM_ERROR', detail: 'aborted', rawOutput: raw, llmCalls, inputTokens, outputTokens }
     let obj: unknown
     try {
-      obj = JSON.parse(stripFences(raw))
+      obj = parseLoose(raw)
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err)
       if (attempt < retries) {
         try {
+          const repairUser = `来源：${sourcePath}\n\n请观察这张图片并抽取实体与关系。\n\n（上一次输出解析失败：${lastError.slice(0, 200)}。请重新抽取，只输出 JSON。）`
           raw = await vision.complete(
-            '你的上一个输出不是合法 JSON。仅输出修正后的 JSON，无其他文本。',
-            `上次输出：\n${raw.slice(0, 4000)}\n\n错误：${lastError}\n\n请输出修正后的完整 JSON。`,
+            REPAIR_SYSTEM,
+            repairUser,
             ref, signal,
           )
           llmCalls++
+          inputTokens += estimateTokens(REPAIR_SYSTEM) + estimateTokens(repairUser)
+          outputTokens += estimateTokens(raw)
           continue
         } catch (err2) {
-          return { ok: false, errorCode: 'LLM_ERROR', detail: err2 instanceof Error ? err2.message : String(err2), rawOutput: raw, llmCalls }
+          return { ok: false, errorCode: 'LLM_ERROR', detail: err2 instanceof Error ? err2.message : String(err2), rawOutput: raw, llmCalls, inputTokens, outputTokens }
         }
       }
-      return { ok: false, errorCode: 'PARSE_FAILED', detail: lastError, rawOutput: raw, llmCalls }
+      return { ok: false, errorCode: 'PARSE_FAILED', detail: lastError, rawOutput: raw, llmCalls, inputTokens, outputTokens }
     }
     const { items, dropped } = validateExtraction(obj, minConfidence)
     if (items.entities.length === 0 && items.relations.length === 0) {
-      if (dropped > 0) return { ok: false, errorCode: 'PARSE_FAILED', detail: `${dropped} 条目未通过校验被全部丢弃`, rawOutput: raw, llmCalls }
-      return { ok: false, errorCode: 'EMPTY', detail: '图片中无可抽取的实体或关系', rawOutput: raw, llmCalls }
+      if (dropped > 0) return { ok: false, errorCode: 'PARSE_FAILED', detail: `${dropped} 条目未通过校验被全部丢弃`, rawOutput: raw, llmCalls, inputTokens, outputTokens }
+      return { ok: false, errorCode: 'EMPTY', detail: '图片中无可抽取的实体或关系', rawOutput: raw, llmCalls, inputTokens, outputTokens }
     }
-    return { ok: true, items, dropped, llmCalls }
+    return { ok: true, items, dropped, llmCalls, inputTokens, outputTokens }
   }
-  return { ok: false, errorCode: 'PARSE_FAILED', detail: lastError, rawOutput: raw, llmCalls }
+  return { ok: false, errorCode: 'PARSE_FAILED', detail: lastError, rawOutput: raw, llmCalls, inputTokens, outputTokens }
 }
 
 // ── 单 chunk 抽取编排 ───────────────────────────────────────────────────────
@@ -206,8 +273,8 @@ export interface ExtractChunkOptions {
 }
 
 export type ExtractChunkResult =
-  | { readonly ok: true; readonly items: ExtractedItem; readonly dropped: number; readonly llmCalls: number }
-  | { readonly ok: false; readonly errorCode: 'PARSE_FAILED' | 'LLM_ERROR' | 'EMPTY' | 'CONTEXT_WINDOW'; readonly detail: string; readonly rawOutput: string | null; readonly llmCalls: number }
+  | { readonly ok: true; readonly items: ExtractedItem; readonly dropped: number; readonly llmCalls: number; readonly inputTokens: number; readonly outputTokens: number }
+  | { readonly ok: false; readonly errorCode: 'PARSE_FAILED' | 'LLM_ERROR' | 'EMPTY' | 'CONTEXT_WINDOW'; readonly detail: string; readonly rawOutput: string | null; readonly llmCalls: number; readonly inputTokens: number; readonly outputTokens: number }
 
 /** completer 抛错 → 三态失败码（CONTEXT_WINDOW 单列，ingest 据此对半细分）。 */
 function toChunkError(err: unknown): { readonly errorCode: 'LLM_ERROR' | 'CONTEXT_WINDOW'; readonly detail: string } {
@@ -228,49 +295,51 @@ export async function extractChunk(
   const retries = opts.repairRetries ?? 1
   const system = EXTRACTION_SYSTEM
   const user = buildExtractionUser(chunkText, sourcePath)
+  // M2 成本口径：inputTokens = system+user 估算；修复重试逐次累加
+  let inputTokens = estimateTokens(system) + estimateTokens(user)
+  let outputTokens = 0
 
   let raw: string
   try {
     raw = await llm.complete(system, user, signal)
   } catch (err) {
     const mapped = toChunkError(err)
-    return { ok: false, ...mapped, rawOutput: null, llmCalls: 0 }
+    return { ok: false, ...mapped, rawOutput: null, llmCalls: 0, inputTokens, outputTokens: 0 }
   }
   let llmCalls = 1
+  outputTokens = estimateTokens(raw)
 
   let lastError = ''
   for (let attempt = 0; attempt <= retries; attempt++) {
-    if (signal?.aborted) return { ok: false, errorCode: 'LLM_ERROR', detail: 'aborted', rawOutput: raw, llmCalls }
-    const stripped = stripFences(raw)
+    if (signal?.aborted) return { ok: false, errorCode: 'LLM_ERROR', detail: 'aborted', rawOutput: raw, llmCalls, inputTokens, outputTokens }
     let obj: unknown
     try {
-      obj = JSON.parse(stripped)
+      obj = parseLoose(raw)
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err)
       if (attempt < retries) {
-        // 修复重试：把报错喂回去，要求仅输出修正 JSON（0203 §1.5 步骤 2）
+        // 修复重试：从原文重新抽取，不回喂上次输出（0203 §1.5 步骤 2 / 0302 F3）
         try {
-          raw = await llm.complete(
-            '你的上一个输出不是合法 JSON。仅输出修正后的 JSON，无其他文本。',
-            `上次输出：\n${raw.slice(0, 4000)}\n\n错误：${lastError}\n\n请输出修正后的完整 JSON。`,
-            signal,
-          )
+          const repairUser = `${buildExtractionUser(chunkText, sourcePath)}\n\n（上一次输出解析失败：${lastError.slice(0, 200)}。请重新抽取，只输出 JSON。）`
+          raw = await llm.complete(REPAIR_SYSTEM, repairUser, signal)
           llmCalls++
+          inputTokens += estimateTokens(REPAIR_SYSTEM) + estimateTokens(repairUser)
+          outputTokens += estimateTokens(raw)
           continue
         } catch (err2) {
-          return { ok: false, errorCode: 'LLM_ERROR', detail: err2 instanceof Error ? err2.message : String(err2), rawOutput: raw, llmCalls }
+          return { ok: false, errorCode: 'LLM_ERROR', detail: err2 instanceof Error ? err2.message : String(err2), rawOutput: raw, llmCalls, inputTokens, outputTokens }
         }
       }
-      return { ok: false, errorCode: 'PARSE_FAILED', detail: lastError, rawOutput: raw, llmCalls }
+      return { ok: false, errorCode: 'PARSE_FAILED', detail: lastError, rawOutput: raw, llmCalls, inputTokens, outputTokens }
     }
     const { items, dropped } = validateExtraction(obj, minConfidence)
     if (items.entities.length === 0 && items.relations.length === 0) {
       // 合法 JSON 但全空：可能是"确实没有可抽项"（合法）或格式漂移（可疑）。
       // dropped > 0 说明有条目被丢弃 → SCHEMA_INVALID 语义并入 PARSE_FAILED 记录。
-      if (dropped > 0) return { ok: false, errorCode: 'PARSE_FAILED', detail: `${dropped} 条目未通过校验被全部丢弃`, rawOutput: raw, llmCalls }
-      return { ok: false, errorCode: 'EMPTY', detail: '无有效实体或关系', rawOutput: raw, llmCalls }
+      if (dropped > 0) return { ok: false, errorCode: 'PARSE_FAILED', detail: `${dropped} 条目未通过校验被全部丢弃`, rawOutput: raw, llmCalls, inputTokens, outputTokens }
+      return { ok: false, errorCode: 'EMPTY', detail: '无有效实体或关系', rawOutput: raw, llmCalls, inputTokens, outputTokens }
     }
-    return { ok: true, items, dropped, llmCalls }
+    return { ok: true, items, dropped, llmCalls, inputTokens, outputTokens }
   }
-  return { ok: false, errorCode: 'PARSE_FAILED', detail: lastError, rawOutput: raw, llmCalls }
+  return { ok: false, errorCode: 'PARSE_FAILED', detail: lastError, rawOutput: raw, llmCalls, inputTokens, outputTokens }
 }

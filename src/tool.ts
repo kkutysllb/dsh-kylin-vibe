@@ -513,6 +513,16 @@ export function apply(ctx: Context, config: ToolConfig = {}): void {
     }
   }
 
+  // ── pre-execute 审批门：依赖的宿主契约（QiLin/DSH @qilin-agent/tools）──────
+  // ① waterfall 事件 'tools/pre-execute' 的决策形状是正式类型 PreToolDecision
+  //    （allow | deny{reason,info?} | cancel | ask{reason?,displayReason?}）；
+  // ② 顺序：宿主 prepareExecution 先跑完 waterfall hook 链（seed={kind:'allow'}），
+  //    之后才对 allow 结果补查同步 guard —— 因此必须「先 next 后决策」；
+  // ③ 宿主 Stability 条款：不拥有决策的 waterfall listener 必须 return next()。
+  //    本钩子仅对 downstream.kind==='allow' 升级自己的决策，非 allow（deny/
+  //    cancel/ask）一律原样透传，绝不改写。
+  // ask（需 await 的审批 UI）必须留在 pre-execute：ctx.tools.guard() 是同步
+  //    单调拒绝层，只能拒、不能问（宿主 Stability 文档明文）。
   owned.push(ctx.on('tools/pre-execute', async (exec: unknown, next?: () => Promise<unknown>) => {
     const downstream = (await next?.()) as { kind: string } | undefined
     if (downstream === undefined) return { kind: 'allow' }

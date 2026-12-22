@@ -104,10 +104,63 @@ describe('extract-doc 二进制文档文本抽取', () => {
     const r = await extractTmp('t.xlsx', xlsxOf(['甲服务', '乙服务'], rows))
     assert.equal(r.kind, 'text')
     if (r.kind !== 'text') return
-    assert.ok(r.text.includes('甲服务 | 乙服务'))
-    assert.ok(r.text.includes('42 | 直接内联'))
+    assert.ok(r.text.includes('甲服务 | 乙服务'), '首块应含表头行')
+    assert.ok(r.text.includes('甲服务: 42 | 乙服务: 直接内联'), '数据行应表头内联（列名: 值）')
+    assert.ok(r.text.includes('[工作表 1] 第 2–2 行'), '应带行区间标注')
   })
 
+
+  test('xlsx：120 行表按行组分块（≥2 块、每块带表头、块间空行、行区间连续）', async () => {
+    const dataRows: string[] = []
+    for (let i = 2; i <= 121; i++) {
+      dataRows.push(`<row r="${i}"><c r="A${i}"><v>${i}</v></c><c r="B${i}" t="inlineStr"><is><t>内容${i}</t></is></c></row>`)
+    }
+    const rows = '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>' + dataRows.join('')
+    const r = await extractTmp('t2.xlsx', xlsxOf(['编号', '说明'], rows))
+    assert.equal(r.kind, 'text')
+    if (r.kind !== 'text') return
+    const blocks = r.text.split('\n\n').filter(b => b.includes('[工作表'))
+    assert.ok(blocks.length >= 2, `应切成 ≥2 块，实际 ${blocks.length}`)
+    for (const b of blocks) {
+      assert.ok(b.includes('编号 | 说明'), '每块都应含表头行')
+    }
+    const ranges = blocks.map(b => b.match(/第 (\d+)–(\d+) 行/))
+    assert.ok(ranges.every(Boolean))
+    assert.equal(ranges[0]![1], '2')
+    for (let i = 1; i < ranges.length; i++) {
+      assert.equal(ranges[i]![1], `${Number(ranges[i - 1]![2]) + 1}`, `块 ${i} 起行应与前块终行连续`);
+    }
+  })
+
+  test('xlsx：真实表名从 workbook.xml + rels 读出', async () => {
+    const rows = '<row r="1"><c r="A1" t="s"><v>0</v></c></row><row r="2"><c r="A2"><v>7</v></c></row>'
+    const base = xlsxOf(['名称'], rows)
+    const wb = '<?xml version="1.0" encoding="UTF-8"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="季度报表" sheetId="1" r:id="rId1"/></sheets></workbook>'
+    const rels = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'
+    // 用 fflate 重新打包 base 并注入 workbook 部件：直接重建 zip
+    const { zipSync, strToU8 } = await import('fflate')
+    const { unzipSync } = await import('fflate')
+    const inner = unzipSync(base)
+    inner['xl/workbook.xml'] = strToU8(wb)
+    inner['xl/_rels/workbook.xml.rels'] = strToU8(rels)
+    const r = await extractTmp('t3.xlsx', zipSync(inner))
+    assert.equal(r.kind, 'text')
+    if (r.kind !== 'text') return
+    assert.ok(r.text.includes('[工作表 季度报表]'), '应使用真实表名而非编号')
+  })
+
+  test('xlsx：2001 行触发「仅处理前 2000 行」上限提示', async () => {
+    const dataRows: string[] = []
+    for (let i = 2; i <= 2001; i++) {
+      dataRows.push(`<row r="${i}"><c r="A${i}"><v>${i}</v></c></row>`)
+    }
+    const rows = '<row r="1"><c r="A1" t="s"><v>0</v></c></row>' + dataRows.join('')
+    const r = await extractTmp('t4.xlsx', xlsxOf(['名称'], rows))
+    assert.equal(r.kind, 'text')
+    if (r.kind !== 'text') return
+    assert.ok(r.text.includes('仅处理前 2000 行'), '应提示上限截断')
+    assert.ok(!r.text.includes('行 2001'), '不应包含第 2001 行数据')
+  })
   test('pdf：文本层提取', async () => {
     const r = await extractTmp('t.pdf', minimalPdf('Hello AIDC'))
     assert.equal(r.kind, 'text')

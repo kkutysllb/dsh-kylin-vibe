@@ -38,6 +38,23 @@ export function extractTerms(query: string): string[] {
   return [...terms]
 }
 
+/** 短 CJK 段（1–2 字）：trigram 索引的最小单位是 3 字，这类词被
+ * extractTerms 丢弃后无法 FTS，需要 LIKE 兜底（0302 §3 #5）。 */
+export function shortCjkTerms(query: string): string[] {
+  const terms = new Set<string>()
+  for (const raw of query.split(/[\s\p{P}\p{S}]+/u)) {
+    if (raw.length >= 1 && raw.length <= 2 && /[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff]/.test(raw)) {
+      terms.add(raw)
+    }
+  }
+  return [...terms]
+}
+
+/** LIKE 通配符转义（配合 ESCAPE '\\' 使用）。 */
+export function escapeLike(term: string): string {
+  return term.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')
+}
+
 function escapeFts(term: string): string {
   return `"${term.replaceAll('"', '""')}"`
 }
@@ -52,19 +69,39 @@ export class LexicalIndex {
     for (const r of rows) insert.run(BigInt(r.id), r.text, r.path)
   }
 
-  /** BM25 Top-k。terms 为空时返回空。 */
-  search(terms: readonly string[], k: number): LexHit[] {
-    if (terms.length === 0) return []
-    const match = terms.map(escapeFts).join(' OR ')
-    const stmt = this.db.prepare(
-      'SELECT rowid AS id, path, bm25(chunk_fts) AS score FROM chunk_fts WHERE chunk_fts MATCH ? ORDER BY score LIMIT ?',
-    )
-    const out = stmt.all(match, BigInt(k)) as unknown as { id: bigint | number; path: string; score: number }[]
-    return out.map(h => ({
-      id: Number(h.id),
-      path: h.path,
-      score: h.score,
-    }))
+  /** BM25 Top-k。terms 与 shorts 均为空时返回空。
+   * shorts（短 CJK 词）走 LIKE 兜底，命中排在 FTS 之后（0302 F5）。 */
+  search(terms: readonly string[], k: number, shorts: readonly string[] = []): LexHit[] {
+    if (terms.length === 0 && shorts.length === 0) return []
+    const out: LexHit[] = []
+    const seen = new Set<number>()
+    if (terms.length > 0) {
+      const match = terms.map(escapeFts).join(' OR ')
+      const stmt = this.db.prepare(
+        'SELECT rowid AS id, path, bm25(chunk_fts) AS score FROM chunk_fts WHERE chunk_fts MATCH ? ORDER BY score LIMIT ?',
+      )
+      const rows = stmt.all(match, BigInt(k)) as unknown as { id: bigint | number; path: string; score: number }[]
+      for (const h of rows) {
+        const id = Number(h.id)
+        if (seen.has(id)) continue
+        seen.add(id)
+        out.push({ id, path: h.path, score: h.score })
+      }
+    }
+    for (const s of shorts) {
+      if (out.length >= k) break
+      const rows = this.db.prepare(
+        `SELECT rowid AS id, path, 0 AS score FROM chunk_fts WHERE text LIKE ? ESCAPE '\\' LIMIT ?`,
+      ).all(`%${escapeLike(s)}%`, BigInt(k - out.length)) as unknown as { id: bigint | number; path: string }[]
+      for (const h of rows) {
+        const id = Number(h.id)
+        if (seen.has(id)) continue
+        seen.add(id)
+        out.push({ id, path: h.path, score: 0 })
+        if (out.length >= k) break
+      }
+    }
+    return out
   }
 
   close(): void {

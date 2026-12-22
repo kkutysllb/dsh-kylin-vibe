@@ -8,7 +8,8 @@ import { runIngest, type CommunitySummarizer } from '../src/core/ingest.ts'
 import { SqliteGraphStore } from '../src/core/graphstore.ts'
 import { GraphRagError } from '../src/core/types.ts'
 import { assertAuthorized } from '../src/core/scanner.ts'
-import type { LlmCompleter } from '../src/core/extractor.ts'
+import { estimateTokens } from '../src/core/chunker.ts'
+import { EXTRACTION_SYSTEM, buildExtractionUser, type LlmCompleter, type VisionCompleter } from '../src/core/extractor.ts'
 
 let dir: string
 let store: SqliteGraphStore
@@ -215,6 +216,166 @@ describe('CONTEXT_WINDOW 对半细分（0203 §1.5 调用纪律）', () => {
         assert.equal(report.quarantined, 0)
         assert.ok(st.listSources().every(s => s.state === 'merged'))
         assert.ok(st.getEntity('甲服务'))
+      } finally { st.close() }
+    } finally { rmSync(d, { recursive: true, force: true }) }
+  })
+})
+
+describe('F2 僵尸批次：异常不杀批次（0302 §4 F2）', () => {
+
+  test('某文件处理抛意外异常 → 该文件 failed、其余继续、批次 done', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-f2-'))
+    try {
+      mkdirSync(join(d, 'docs'), { recursive: true })
+      writeFileSync(join(d, 'docs', 'a.md'), '甲服务使用乙服务。')
+      writeFileSync(join(d, 'docs', 'b.md'), '丙服务使用丁服务。')
+      const st = new SqliteGraphStore(join(d, 'g.db'))
+      try {
+        let firstSource: number | null = null
+        // 代理 store：首文件放行，其余文件 applyExtraction 时抛意外异常
+        const evil = new Proxy(st, {
+          get(target, prop, receiver) {
+            if (prop === 'applyExtraction') {
+              return (delta: unknown) => {
+                const sid = (delta as { sourceId: number }).sourceId
+                if (firstSource === null) firstSource = sid
+                else if (sid !== firstSource) throw new Error('模拟意外异常')
+                return target.applyExtraction(delta as Parameters<SqliteGraphStore['applyExtraction']>[0])
+              }
+            }
+            return Reflect.get(target, prop, receiver)
+          },
+        })
+        const report = await runIngest(evil, { authorizedRoots: [join(d, 'docs')] }, { llm: oracleLlm({ n: 0 }), summarize })
+        const states = st.listSources()
+        const failedOnes = states.filter(s => s.state === 'failed')
+        const mergedOnes = states.filter(s => s.state === 'merged')
+        assert.equal(failedOnes.length, 1)
+        assert.equal(mergedOnes.length, 1)
+        assert.match(failedOnes[0]!.error ?? '', /^unexpected: 模拟意外异常/)
+        assert.equal(report.aborted, false)
+        const batch = st.listBatches().at(-1)
+        assert.equal(batch?.status, 'done')
+        assert.ok(st.listBatches().every(b => b.status !== 'running'), '无残留 running 批次')
+      } finally { st.close() }
+    } finally { rmSync(d, { recursive: true, force: true }) }
+  })
+
+  test('致命异常（阶段 B 尾 store.forget 抛错）→ 批次 failed 并 rethrow', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-f2-fatal-'))
+    try {
+      mkdirSync(join(d, 'docs'), { recursive: true })
+      writeFileSync(join(d, 'docs', 'a.md'), '甲服务使用乙服务。')
+      const st = new SqliteGraphStore(join(d, 'g.db'))
+      try {
+        // 预置一个只在索引库、不在磁盘上的 source → diff.removed → 阶段 B 尾 store.forget
+        // 位于逐文件 try 之外、整体 try 之内 → 应收敛批次为 failed 并 rethrow
+        const src = st.upsertSource({ path: 'gone.md', absPath: join(d, 'docs', 'gone.md'), contentHash: 'h', sizeBytes: 1, mtimeMs: 1 })
+        void src
+        let forgetCalls = 0
+        const evil = new Proxy(st, {
+          get(target, prop, receiver) {
+            if (prop === 'forget') {
+              return () => { forgetCalls++; throw new Error('模拟致命异常') }
+            }
+            return Reflect.get(target, prop, receiver)
+          },
+        })
+        await assert.rejects(
+          runIngest(evil, { authorizedRoots: [join(d, 'docs')] }, { llm: oracleLlm({ n: 0 }), summarize }),
+          /模拟致命异常/,
+        )
+        assert.equal(forgetCalls, 1)
+        assert.equal(st.listBatches().at(-1)?.status, 'failed')
+        assert.ok(st.listBatches().every(b => b.status !== 'running'), '无残留 running 批次')
+      } finally { st.close() }
+    } finally { rmSync(d, { recursive: true, force: true }) }
+  })
+})
+
+describe('M2：成本口径 / edgeDelta / 摘要循环 / 图片隔离', () => {
+
+  test('tokensIn/tokensOut 等于 extractor 报告值（成功路径也记账）', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-m2-cost-'))
+    try {
+      mkdirSync(join(d, 'docs'), { recursive: true })
+      const text = '甲服务在此。'
+      writeFileSync(join(d, 'docs', 'a.md'), text)
+      const raw = JSON.stringify({ entities: [{ n: '甲服务', t: 'module', d: null, c: 0.8 }], relations: [] })
+      const seen: { sys: string; user: string }[] = []
+      const llm: LlmCompleter = { complete: async (sys, user) => { seen.push({ sys, user }); return raw } }
+      const st = new SqliteGraphStore(join(d, 'g.db'))
+      try {
+        const report = await runIngest(st, { authorizedRoots: [join(d, 'docs')] }, { llm, summarize })
+        // 单文件单 chunk、零关系（不触发社区/摘要）→ cost 即单次调用成本
+        assert.equal(seen.length, 1)
+        assert.equal(report.cost.tokensIn, estimateTokens(seen[0]!.sys) + estimateTokens(seen[0]!.user))
+        assert.equal(report.cost.tokensOut, estimateTokens(raw))
+        assert.ok(report.cost.tokensOut > 0, '成功路径 outputTokens 不再记 0')
+      } finally { st.close() }
+    } finally { rmSync(d, { recursive: true, force: true }) }
+  })
+
+  test('edgeDelta：被删文件的边按 2 倍计（删除仍触发社区重算）', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-m2-edge-'))
+    try {
+      mkdirSync(join(d, 'docs'), { recursive: true })
+      writeFileSync(join(d, 'docs', 'a.md'), '甲服务使用乙服务。')
+      writeFileSync(join(d, 'docs', 'b.md'), '丙服务使用丁服务。')
+      const st = new SqliteGraphStore(join(d, 'g.db'))
+      try {
+        await runIngest(st, { authorizedRoots: [join(d, 'docs')] }, { llm: oracleLlm({ n: 0 }), summarize })
+        assert.equal(st.counts().relations, 2)
+        unlinkSync(join(d, 'docs', 'b.md'))
+        // 修复后：removedEdges=1 → edgeDelta = 1−2+2×1 = 1 → 触发重算；旧公式（+removed.length=1）得 0 → 不重算
+        const report = await runIngest(st, { authorizedRoots: [join(d, 'docs')] }, { llm: oracleLlm({ n: 0 }), summarize })
+        assert.equal(report.files.deleted, 1)
+        assert.ok(report.graphDelta.communitiesRebuilt >= 1, `edgeDelta 应触发社区重算（实际 ${report.graphDelta.communitiesRebuilt}）`)
+      } finally { st.close() }
+    } finally { rmSync(d, { recursive: true, force: true }) }
+  })
+
+  test('摘要循环：allSummaries 只查一次（Map 物化，O(n)）', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-m2-sum-'))
+    try {
+      mkdirSync(join(d, 'docs'), { recursive: true })
+      writeFileSync(join(d, 'docs', 'a.md'), '甲服务使用乙服务。')
+      writeFileSync(join(d, 'docs', 'b.md'), '丙服务使用丁服务。')
+      const st = new SqliteGraphStore(join(d, 'g.db'))
+      try {
+        let allSummariesCalls = 0
+        const spy = new Proxy(st, {
+          get(target, prop, receiver) {
+            if (prop === 'allSummaries') return () => { allSummariesCalls++; return target.allSummaries() }
+            return Reflect.get(target, prop, receiver)
+          },
+        })
+        const report = await runIngest(spy, { authorizedRoots: [join(d, 'docs')] }, { llm: oracleLlm({ n: 0 }), summarize })
+        assert.equal(report.graphDelta.summariesRecomputed, 2, '两个孤立连通分量 → 2 社区')
+        assert.equal(allSummariesCalls, 1, '循环前物化一次，循环内不再全表扫')
+      } finally { st.close() }
+    } finally { rmSync(d, { recursive: true, force: true }) }
+  })
+
+  test('图片 VLM 失败 → 隔离区（chunkId=null）且 source=quarantined', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-m2-img-'))
+    try {
+      mkdirSync(join(d, 'docs', 'img'), { recursive: true })
+      writeFileSync(join(d, 'docs', 'img', 'p.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1]))
+      const vision: VisionCompleter = {
+        save: async () => ({ refId: 1 }),
+        complete: async () => { throw new Error('VLM 超时') },
+      }
+      const st = new SqliteGraphStore(join(d, 'g.db'))
+      try {
+        const report = await runIngest(st, { authorizedRoots: [join(d, 'docs')] }, { llm: oracleLlm({ n: 0 }), summarize, vision })
+        assert.equal(st.listSources().find(s => s.path === 'img/p.png')?.state, 'quarantined')
+        const q = st.quarantineList()
+        assert.equal(q.length, 1)
+        assert.equal(q[0]!.chunkId, null)
+        assert.equal(q[0]!.errorCode, 'LLM_ERROR')
+        assert.ok(q[0]!.rawInput.includes('img/p.png'))
+        assert.equal(report.quarantined, 1)
       } finally { st.close() }
     } finally { rmSync(d, { recursive: true, force: true }) }
   })

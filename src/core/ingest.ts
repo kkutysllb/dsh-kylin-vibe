@@ -8,7 +8,7 @@
 
 import { readFileSync } from 'node:fs'
 
-import { chunkText, type ChunkOptions } from './chunker.ts'
+import { chunkText, estimateTokens, type ChunkOptions } from './chunker.ts'
 import { DOC_EXTRACT_EXTS, extOf, extractDocText, IMAGE_EXTS, imageMimeOf, LEGACY_EXTS } from './extract-doc.ts'
 import { computeMentions, extractChunk, extractImage, type LlmCompleter, type VisionCompleter } from './extractor.ts'
 import { normName, type ExtractedItem } from './types.ts'
@@ -68,17 +68,6 @@ function isBinary(buf: Buffer): boolean {
   return buf.includes(0)
 }
 
-/** token 估算（成本模型 0203 §5）：CJK 逐字、其余 3.5 字符/token。 */
-function estTokens(s: string): number {
-  let cjk = 0
-  let rest = 0
-  for (const ch of s) {
-    if (/[\u3400-\u9fff\u3040-\u30ff]/.test(ch)) cjk++
-    else if (!/\s/.test(ch)) rest++
-  }
-  return Math.ceil(cjk + rest / 3.5)
-}
-
 /** 上下文超限时的对半细分（0203 §1.5）：中点就近的换行处切两半，
  * 第二半携带字符偏移（mention span 要还原为整块内坐标）。 */
 function halveChunk(text: string): readonly { readonly text: string; readonly offset: number }[] {
@@ -122,9 +111,18 @@ export async function runIngest(
   let quarantined = 0
   let skipped = 0
   let aborted = false
+  let summariesFailed = 0
 
-  // ── 阶段 B 尾：删除集级联（走 store.forget file 语义）──
-  for (const path of diff.removed) store.forget({ kind: 'file', path })
+  // F2 根因修：startBatch 之后整体 try/catch——致命异常先 finishBatch('failed') 再 rethrow，
+  // 不再留下永久 running 的僵尸批次（0302 §3#2）。区块内部缩进保持原状以减小 diff。
+  try {
+
+  // ── 阶段 B 尾：删除集级联（走 store.forget file 语义）；累计被删关系数供 edgeDelta 用
+  let removedEdges = 0
+  for (const path of diff.removed) {
+    const rep = store.forget({ kind: 'file', path })
+    removedEdges += rep.deleted.relations
+  }
 
   // ── 阶段 C+D+E：逐文件 分块→抽取→归并（文件间可中断）──
   // 断点续跑：非终态且仍存在的已入库文件并入脏集（0203 §1.1）
@@ -179,7 +177,7 @@ export async function runIngest(
         }
         store.applyExtraction(delta)
       }
-      tokensIn = estTokens(text)
+      tokensIn = estimateTokens(text)
       return { aborted: false, fileFailed, fileQuarantined, llmCalls, tokensIn, tokensOut, quarantined: q }
     }
 
@@ -187,8 +185,9 @@ export async function runIngest(
       if (signal?.aborted) return { aborted: true, fileFailed, fileQuarantined, llmCalls, tokensIn, tokensOut, quarantined: q }
       const res = await extractChunk(deps.llm, chunkRow.text, f.path, cfg.extract, signal)
       llmCalls += res.llmCalls
-      tokensIn += estTokens(chunkRow.text)
-      tokensOut += estTokens(res.ok ? '' : res.rawOutput ?? '')
+      // M2 成本口径：直接采用 extractor 报告的输入/输出 token（成功也如实记账）
+      tokensIn += res.inputTokens
+      tokensOut += res.outputTokens
       if (!res.ok && signal?.aborted) return { aborted: true, fileFailed, fileQuarantined, llmCalls, tokensIn, tokensOut, quarantined: q }
       if (res.ok) {
         // E：归并（mention span 由实体名定位）
@@ -209,8 +208,8 @@ export async function runIngest(
           if (signal?.aborted) return { aborted: true, fileFailed, fileQuarantined, llmCalls, tokensIn, tokensOut, quarantined: q }
           const sub = await extractChunk(deps.llm, half.text, f.path, cfg.extract, signal)
           llmCalls += sub.llmCalls
-          tokensIn += estTokens(half.text)
-          tokensOut += estTokens(sub.ok ? '' : sub.rawOutput ?? '')
+          tokensIn += sub.inputTokens
+          tokensOut += sub.outputTokens
           if (sub.ok) {
             const names = sub.items.entities.map(e => e.n)
             store.applyExtraction({
@@ -252,7 +251,11 @@ export async function runIngest(
     onProgress?.({ phase: 'extracting', filesDone: done, filesTotal: dirty.length, currentFile: f.path, quarantined })
 
     const ext = extOf(f.path)
-    const src = store.upsertSource({ path: f.path, absPath: f.absPath, contentHash: f.contentHash, sizeBytes: f.sizeBytes, mtimeMs: f.mtimeMs })
+    let src: ReturnType<typeof store.upsertSource> | null = null
+    // F2：per-file try/catch——单个文件意外异常（extractDocText/readFileSync 等）
+    // 标记该文件 failed 并继续下一个，不再中断整轮（0302 §3#2）。
+    try {
+    src = store.upsertSource({ path: f.path, absPath: f.absPath, contentHash: f.contentHash, sizeBytes: f.sizeBytes, mtimeMs: f.mtimeMs })
 
     // ── 扩展名路由（优先于 NUL 启发）：图片 / 可抽取文档 / 旧格式 ──
     if (IMAGE_EXTS.has(ext)) {
@@ -270,9 +273,19 @@ export async function runIngest(
         f.path, cfg.extract, signal,
       )
       cost.llmCalls += imageRes.llmCalls
+      cost.tokensIn += imageRes.inputTokens
+      cost.tokensOut += imageRes.outputTokens
       if (!imageRes.ok) {
-        // 图片无 chunk 可隔离：失败原因直落 source 状态
-        store.setSourceState(src.id, 'failed', `vision-${imageRes.errorCode}：${imageRes.detail}`)
+        if (imageRes.errorCode !== 'EMPTY') {
+          // M2：图片失败也进隔离区（chunkId=null），retryQuarantined 可捞回重试
+          store.quarantinePut(null, `${f.path} (${f.sizeBytes}B)`, imageRes.rawOutput,
+            imageRes.errorCode === 'PARSE_FAILED' ? 'PARSE_FAILED' : 'LLM_ERROR', `vision：${imageRes.detail}`)
+          store.setSourceState(src.id, 'quarantined', `vision-${imageRes.errorCode}：${imageRes.detail}`)
+          quarantined++
+        } else {
+          // EMPTY：合法无内容，直落 failed 跳过
+          store.setSourceState(src.id, 'failed', `vision-${imageRes.errorCode}：${imageRes.detail}`)
+        }
         done++
         continue
       }
@@ -311,6 +324,12 @@ export async function runIngest(
     if (r.aborted) { aborted = true; store.setSourceState(src.id, 'pending'); done++; break }
     finishPipeline(src.id, r)
     done++
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      if (src !== null) store.setSourceState(src.id, 'failed', `unexpected: ${msg.slice(0, 200)}`)
+      done++
+      continue
+    }
   }
 
   const afterFiles = store.counts()
@@ -319,7 +338,9 @@ export async function runIngest(
   let communitiesRebuilt = 0
   let summariesRecomputed = 0
   const threshold = cfg.community?.recomputeThreshold ?? 0.05
-  const edgeDelta = afterFiles.relations - before.relations + diff.removed.length // 保守估计含删除影响
+  // edgeDelta 推导：删除侧变化量 = before − (before − removed) = removed；
+  // 新增侧 = after − (before − removed)；总变化 = 新增 + 删除 = after − before + 2×removedEdges
+  const edgeDelta = afterFiles.relations - before.relations + 2 * removedEdges
   if (!aborted && afterFiles.relations > 0 && edgeDelta / Math.max(afterFiles.relations, 1) >= threshold) {
     onProgress?.({ phase: 'communities', filesDone: dirty.length, filesTotal: dirty.length, quarantined })
     const res = recomputeCommunities(store)
@@ -327,18 +348,26 @@ export async function runIngest(
 
     // ── 阶段 G：指纹漂移的社区重算摘要 ──
     onProgress?.({ phase: 'summarizing', filesDone: dirty.length, filesTotal: dirty.length, quarantined })
+    // M2：allSummaries() 物化为 Map，循环内查表——O(n²)→O(n)
+    const summariesByCommunity = new Map(store.allSummaries().map(s => [s.communityId, s]))
     for (const c of store.listCommunities()) {
-      const summary = store.allSummaries().find(s => s.communityId === c.id)
-      if (summary && summary.fingerprintAt === c.fingerprint) continue
-      const members = store.entitiesByCommunity(c.id, 8)
-      const topEdges = store.relationsAmong(new Set(members.map(m => m.id)), 8)
-        .map(e => ({ s: e.srcName, r: e.relation.type, o: e.dstName }))
-      const text = await deps.summarize({ members: members.map(m => ({ name: m.name, type: m.type, description: m.description })), topEdges })
-      cost.tokensIn += estTokens(JSON.stringify(members))
-      cost.tokensOut += estTokens(text)
-      cost.llmCalls += 1
-      store.putSummary({ communityId: c.id, summary: text, entitiesTop: members.slice(0, 5).map(m => m.name), fingerprintAt: c.fingerprint })
-      summariesRecomputed++
+      try {
+        const summary = summariesByCommunity.get(c.id)
+        if (summary && summary.fingerprintAt === c.fingerprint) continue
+        const members = store.entitiesByCommunity(c.id, 8)
+        const topEdges = store.relationsAmong(new Set(members.map(m => m.id)), 8)
+          .map(e => ({ s: e.srcName, r: e.relation.type, o: e.dstName }))
+        const text = await deps.summarize({ members: members.map(m => ({ name: m.name, type: m.type, description: m.description })), topEdges })
+        cost.tokensIn += estimateTokens(JSON.stringify(members))
+        cost.tokensOut += estimateTokens(text)
+        cost.llmCalls += 1
+        store.putSummary({ communityId: c.id, summary: text, entitiesTop: members.slice(0, 5).map(m => m.name), fingerprintAt: c.fingerprint })
+        summariesRecomputed++
+      } catch {
+        // F2：单社区摘要失败计数并继续，不中断整轮
+        summariesFailed++
+        continue
+      }
     }
   }
 
@@ -355,5 +384,10 @@ export async function runIngest(
     cost,
     quarantined,
     aborted,
+    summariesFailed,
+  }
+  } catch (err) {
+    store.finishBatch(batchId, 'failed', cost)
+    throw err
   }
 }

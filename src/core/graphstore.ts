@@ -17,6 +17,7 @@ import type {
   ForgetTarget, QuarantineEntry, QuarantineErrorCode, Relation, RelationType, SourceRow, SourceState,
 } from './types.ts'
 import { normName } from './types.ts'
+import { escapeLike } from './lexical.ts'
 
 // ── 输入形状 ─────────────────────────────────────────────────────────────────
 
@@ -489,14 +490,37 @@ export class SqliteGraphStore {
     return r ? this.mapEntity(r) : null
   }
 
-  findEntitiesByLexical(terms: readonly string[], limit: number): readonly EntityHit[] {
-    if (terms.length === 0) return []
-    const match = terms.map(t => `"${t.replaceAll('"', '""')}"`).join(' OR ')
-    const rows = this.db.prepare(
-      `SELECT e.*, bm25(entity_fts) AS score FROM entity_fts f JOIN entity e ON e.id = f.rowid
-       WHERE entity_fts MATCH ? ORDER BY score LIMIT ?`,
-    ).all(match, BigInt(limit)) as unknown as Array<EntityRowRaw & { score: number }>
-    return rows.map(r => ({ entity: this.mapEntity(r), score: r.score }))
+  /** 短 CJK 词（shorts，1–2 字）FTS trigram 索引不出，走 LIKE 兜底，
+   * 命中按 degree 排序并排在 FTS 命中之后（0302 F5）。 */
+  findEntitiesByLexical(terms: readonly string[], limit: number, shorts: readonly string[] = []): readonly EntityHit[] {
+    if (terms.length === 0 && shorts.length === 0) return []
+    const out: EntityHit[] = []
+    const seen = new Set<number>()
+    if (terms.length > 0) {
+      const match = terms.map(t => `"${t.replaceAll('"', '""')}"`).join(' OR ')
+      const rows = this.db.prepare(
+        `SELECT e.*, bm25(entity_fts) AS score FROM entity_fts f JOIN entity e ON e.id = f.rowid
+         WHERE entity_fts MATCH ? ORDER BY score LIMIT ?`,
+      ).all(match, BigInt(limit)) as unknown as Array<EntityRowRaw & { score: number }>
+      for (const r of rows) {
+        seen.add(Number(r.id))
+        out.push({ entity: this.mapEntity(r), score: r.score })
+      }
+    }
+    if (shorts.length > 0) {
+      const likes = shorts.map(() => `e.name LIKE ? ESCAPE '\\'`).join(' OR ')
+      const params = shorts.map(s => `%${escapeLike(s)}%`)
+      const rows = this.db.prepare(
+        `SELECT e.* FROM entity e WHERE ${likes} ORDER BY e.degree DESC LIMIT ?`,
+      ).all(...params, BigInt(limit)) as unknown as EntityRowRaw[]
+      for (const r of rows) {
+        const id = Number(r.id)
+        if (seen.has(id) || out.length >= limit) continue
+        seen.add(id)
+        out.push({ entity: this.mapEntity(r), score: 0 })
+      }
+    }
+    return out
   }
 
   neighbors(id: number, dir: 'out' | 'in' | 'both', types?: readonly string[]): readonly EdgeRow[] {
@@ -597,16 +621,21 @@ export class SqliteGraphStore {
   }
 
   /** 实体搜索（浏览页前缀/子串检索，FTS 命中 + LIKE 兜底）。 */
-  searchEntityCards(terms: readonly string[], limit: number): readonly EntityRowRaw[] {
-    const match = terms.map(t => `"${t.replaceAll('"', '""')}"`).join(' OR ')
-    const byFts = this.db.prepare(
-      `SELECT e.* FROM entity_fts f JOIN entity e ON e.id = f.rowid WHERE entity_fts MATCH ? ORDER BY e.degree DESC LIMIT ?`,
-    ).all(match, BigInt(limit)) as unknown as EntityRowRaw[]
+  searchEntityCards(terms: readonly string[], limit: number, shorts: readonly string[] = []): readonly EntityRowRaw[] {
+    let byFts: EntityRowRaw[] = []
+    if (terms.length > 0) {
+      const match = terms.map(t => `"${t.replaceAll('"', '""')}"`).join(' OR ')
+      byFts = this.db.prepare(
+        `SELECT e.* FROM entity_fts f JOIN entity e ON e.id = f.rowid WHERE entity_fts MATCH ? ORDER BY e.degree DESC LIMIT ?`,
+      ).all(match, BigInt(limit)) as unknown as EntityRowRaw[]
+    }
     if (byFts.length > 0) return byFts
-    const likes = terms.map(() => 'norm_name LIKE ?').join(' OR ')
-    const params = terms.map(t => `%${t.toLowerCase()}%`)
+    const tokens = terms.length > 0 ? terms : shorts
+    if (tokens.length === 0) return byFts
+    const likes = tokens.map(() => 'norm_name LIKE ?').join(' OR ')
+    const params = tokens.map(t => `%${escapeLike(t.toLowerCase())}%`)
     return this.db.prepare(
-      `SELECT * FROM entity WHERE ${likes} ORDER BY degree DESC LIMIT ?`,
+      `SELECT * FROM entity WHERE ${likes} ESCAPE '\\' ORDER BY degree DESC LIMIT ?`,
     ).all(...params, BigInt(limit)) as unknown as EntityRowRaw[]
   }
 
@@ -778,10 +807,11 @@ export class SqliteGraphStore {
       .run(BigInt(Date.now()), status, BigInt(cost.llmCalls), BigInt(cost.tokensIn), BigInt(cost.tokensOut), BigInt(id))
   }
 
-  /** 恢复扫描：残留 running 批次标记 aborted（0203 §1.1）。 */
-  recoverInterruptedBatches(): number {
-    const res = this.db.prepare("UPDATE extraction_batch SET status='aborted', finished_at=? WHERE status='running'")
-      .run(BigInt(Date.now()))
+  /** 恢复扫描：残留 running 批次标记 aborted（0203 §1.1）。
+   * olderThanMs > 0 时只收敛 started_at 早于 now-olderThanMs 的批次（F2 兜底；默认 0 保持既有语义）。 */
+  recoverInterruptedBatches(olderThanMs = 0): number {
+    const res = this.db.prepare("UPDATE extraction_batch SET status='aborted', finished_at=? WHERE status='running' AND started_at <= ?")
+      .run(BigInt(Date.now()), BigInt(Date.now() - olderThanMs))
     return Number(res.changes)
   }
 
@@ -814,14 +844,20 @@ export class SqliteGraphStore {
         const chunkIds = (this.db.prepare('SELECT id FROM chunk WHERE source_id = ?').all(BigInt(src.id)) as Array<{ id: number | bigint }>).map(r => Number(r.id))
         const mentions = Number((this.db.prepare('SELECT COUNT(*) AS c FROM mention WHERE chunk_id IN (SELECT id FROM chunk WHERE source_id = ?)')
           .get(BigInt(src.id)) as { c: number | bigint }).c)
+        // 证据全部来自本 source 的关系数（跨文件证据的关系不计，删除后仍存活）
+        const relations = Number((this.db.prepare(
+          'SELECT COUNT(DISTINCT r.id) AS c FROM relation r WHERE EXISTS (' +
+          'SELECT 1 FROM relation_evidence e JOIN chunk c ON c.id = e.chunk_id WHERE e.relation_id = r.id AND c.source_id = ?) ' +
+          'AND NOT EXISTS (' +
+          'SELECT 1 FROM relation_evidence e JOIN chunk c ON c.id = e.chunk_id WHERE e.relation_id = r.id AND c.source_id <> ?)',
+        ).get(BigInt(src.id), BigInt(src.id)) as { c: number | bigint }).c)
         // 证据清扫 → 零证据关系删除（weight 语义等价递减）；FTS 先于 chunk 清理（rowid 复用防冲突）
         this.db.prepare('DELETE FROM chunk_fts WHERE rowid IN (SELECT id FROM chunk WHERE source_id = ?)').run(BigInt(src.id))
         this.db.prepare('DELETE FROM relation_evidence WHERE chunk_id IN (SELECT id FROM chunk WHERE source_id = ?)').run(BigInt(src.id))
         this.db.prepare('DELETE FROM relation WHERE id NOT IN (SELECT DISTINCT relation_id FROM relation_evidence)').run()
         this.db.prepare('DELETE FROM source WHERE id = ?').run(BigInt(src.id)) // ON DELETE CASCADE: chunk + mention
         const entities = this.cleanupOrphanEntities()
-        void chunkIds
-        return { deleted: { chunks: chunkIds.length, mentions, relations: 0, entities, summaries: 0 }, communitiesRebuilt: 0 }
+        return { deleted: { chunks: chunkIds.length, mentions, relations, entities, summaries: 0 }, communitiesRebuilt: 0 }
       }
       // entity
       const ent = this.getEntity(normOf(target.name))

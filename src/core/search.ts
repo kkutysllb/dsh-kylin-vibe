@@ -9,7 +9,7 @@
 
 import { estimateTokens } from './chunker.ts'
 import type { SqliteGraphStore } from './graphstore.ts'
-import { extractTerms } from './lexical.ts'
+import { extractTerms, shortCjkTerms } from './lexical.ts'
 import { runPpr } from './ppr.ts'
 import {
   GraphRagError,
@@ -36,8 +36,9 @@ export function searchLocal(store: SqliteGraphStore, question: string, opts: Loc
   const maxTokens = opts.maxTokens ?? 6000
 
   const terms = extractTerms(question)
+  const shorts = shortCjkTerms(question)
   // 种子两路（0203 §2.1）：实体 FTS 直接命中 + chunk FTS 命中后反查 mention
-  const seedHits = store.findEntitiesByLexical(terms, seedLimit)
+  const seedHits = store.findEntitiesByLexical(terms, seedLimit, shorts)
   const chunkHits = store.searchChunks(terms, 8)
   const chunkSeedIds = new Set<number>()
   for (const h of chunkHits) for (const id of store.entitiesInChunk(h.chunk.id)) chunkSeedIds.add(id)
@@ -152,7 +153,10 @@ export interface GlobalScorer {
 export const lexicalGlobalScorer: GlobalScorer = {
   score(question: string, summaryText: string): number {
     const hay = summaryText.toLowerCase()
-    return extractTerms(question).reduce((acc, t) => acc + (hay.includes(t) ? 1 : 0), 0)
+    const full = extractTerms(question).reduce((acc, t) => acc + (hay.includes(t) ? 1 : 0), 0)
+    // 短 CJK 词（1–2 字）FTS 抽不出，同样参与摘要包含计分，权重减半
+    const short = shortCjkTerms(question).reduce((acc, t) => acc + (hay.includes(t) ? 0.5 : 0), 0)
+    return full + short
   },
 }
 
@@ -227,7 +231,7 @@ export function searchTraversal(store: SqliteGraphStore, seed: string, opts: Tra
   if (exact) {
     startId = exact.id
   } else {
-    const fuzzy = store.findEntitiesByLexical(extractTerms(seed), 5)
+    const fuzzy = store.findEntitiesByLexical(extractTerms(seed), 5, shortCjkTerms(seed))
     if (fuzzy.length === 0) throw new GraphRagError('NO_SEED', `未找到实体：${seed}`)
     if (fuzzy.length > 1) {
       return {
