@@ -2,7 +2,7 @@
 
 **dsh-kylin-vibe**：DeepSeek Harness（dsh）与 QiLin（麒麟）双引擎的 GraphRAG 插件。把显式授权的本地语料（代码/文档）增量索引成知识图谱（实体-关系-社区），以 agent 工具形式暴露，供模型在任务执行中做关系性/全局性推理检索。
 
-当前状态：**v0.1.10**（2026-12-22，222/222 测试）——GraphRAG 核心引擎（local/global/traversal 三模式）+ agent 五工具（审批门 + 多库选择）+ 双语 Web 面板（建库 / 索引进度 / 图谱浏览 / 准确性抽查 / 体检报告）+ 每个模型步动态注入现有知识库名单、说明、授权范围与索引状态的公告；v0.1.10 两轮审计修复：生产库审计（扫描默认排除 / 僵尸批次 / 思维链 / relates_to / CJK 短词）+ P3 全网调研修复（分块重叠 / token 口径 / XLSX 行组 / 图片隔离 / 摘要循环 / forget 报告 / 契约钉住）。DSH 0.3.0-rc.2 与 QiLin 同源契约验证。发布说明见 [release/v0.1.10](release/v0.1.10.md)，审计与调研见 [0302 现状分析与修复计划](docs/03-plan/0302-现状分析与修复计划.md)，开发历程见 [实施计划](docs/03-plan/0301-实施计划.md)。
+当前状态：**v0.1.11**（2026-12-22，227/227 测试）——GraphRAG 核心引擎（local/global/traversal 三模式）+ agent 五工具（审批门 + 多库选择）+ 双语 Web 面板（建库 / 索引进度 / 图谱浏览 / 准确性抽查 / 体检报告）+ 每个模型步动态注入现有知识库名单、说明、授权范围与索引状态的公告；v0.1.10 两轮审计修复：生产库审计（扫描默认排除 / 僵尸批次 / 思维链 / relates_to / CJK 短词）+ P3 全网调研修复（分块重叠 / token 口径 / XLSX 行组 / 图片隔离 / 摘要循环 / forget 报告 / 契约钉住）；v0.1.11 修复插件热重载后索引失败（会话路由跨重载保留 + RPC 响应兜底 + `llmUnavailableReason` 诊断）。DSH 0.3.0-rc.2 与 QiLin 同源契约验证。发布说明见 [release/v0.1.11](release/v0.1.11.md)，审计与调研见 [0302 现状分析与修复计划](docs/03-plan/0302-现状分析与修复计划.md)，开发历程见 [实施计划](docs/03-plan/0301-实施计划.md)。
 
 ## 用户指南
 
@@ -28,7 +28,7 @@ qilin plugin --profile <name> add dsh-kylin-vibe   # QiLin 通道（需 3.0.0+�
 
 ```sh
 pnpm install          # autoInstallPeers=false（宿主 peer 由宿主注入）
-pnpm check            # typecheck + 222 测试 + 五 bundle 构建 + smoke
+pnpm check            # typecheck + 227 测试 + 五 bundle 构建 + smoke
 pnpm fixtures:gen     # 重放生成冻结评测集（种子 42，逐字节可复现）
 pnpm eval             # 冻结评测：--config flat-bm25|graph-local|graph-full（graph 配置自动附门槛判定）
 
