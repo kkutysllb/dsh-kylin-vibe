@@ -116,6 +116,43 @@ function envelope(method: string, payload: unknown = {}): unknown {
   return { type: 'client-request', rpcId: 'test-1', method, payload }
 }
 
+describe('rpc 响应兜底（v0.1.11）', () => {
+  test('handler 在 reply 前抛错 → 500 JSON 信封，而不是让连接层报 invalid server-response', async () => {
+    const service = new GraphRagServiceImpl()
+    service.register(fakeProvider())
+    const host = hostStub(service)
+    ;(host.ctx as unknown as { connection: unknown }).connection = { requestRejection: () => { throw new Error('fence exploded') } }
+    await apply(host.ctx)
+    const res = response()
+    host.routes[0]!.handler(request('POST', `${RPC_CHANNEL}/snapshot`, envelope('snapshot')), res)
+    await settle(res)
+    assert.equal(res.statusCode, 500)
+    const body = JSON.parse(res.body) as { type: string; rpcId: string; result: { ok: boolean; error: { code: string; message: string } } }
+    assert.equal(body.type, 'server-response')
+    assert.equal(body.rpcId, 'internal-error')
+    assert.equal(body.result.ok, false)
+    assert.equal(body.result.error.code, 'internal')
+    assert.match(body.result.error.message, /fence exploded/)
+  })
+
+  test('结果里漏出 BigInt → 序列化为数字（此前 JSON.stringify 抛错、body 为空）', async () => {
+    const service = new GraphRagServiceImpl()
+    service.register({
+      id: 'fake',
+      listKbs: () => [{ id: 'kb', name: 'x', roots: [], description: null, managed: 'user', createdAt: 1n, lastIndexedAt: null }],
+      status: async () => ({ files: { indexed: 0, stale: 0, quarantined: 0 }, graph: { entities: 0, relations: 0, communities: 0 } }),
+      progress: () => null,
+    } as unknown as GraphRagProvider)
+    const host = hostStub(service)
+    await apply(host.ctx)
+    const res = response()
+    host.routes[0]!.handler(request('POST', `${RPC_CHANNEL}/snapshot`, envelope('snapshot')), res)
+    await settle(res)
+    assert.equal(res.statusCode, 200)
+    assert.ok(res.body.includes('"createdAt":1'), res.body)
+  })
+})
+
 // ── 用例 ────────────────────────────────────────────────────────────────────
 
 describe('rpc channel registration', () => {

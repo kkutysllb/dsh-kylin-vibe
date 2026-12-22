@@ -8,7 +8,7 @@
 import { copyFileSync, mkdirSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { llmCompleterOf, llmServiceOf, resolveDataDir, visionCompleterOf, watchSessionRoutes, type SessionRouteWatcher } from './adapter.ts'
+import { llmCompleterOf, llmServiceOf, loadLastRoute, resolveDataDir, saveLastRoute, visionCompleterOf, watchSessionRoutes, type SessionRouteWatcher } from './adapter.ts'
 import { estimateTokens } from './core/chunker.ts'
 import type { ChunkOptions } from './core/chunker.ts'
 import { extractChunk, type LlmCompleter, type VisionCompleter } from './core/extractor.ts'
@@ -61,7 +61,8 @@ export interface ProviderConfig {
 const NO_PROVIDER_GUIDANCE =
   '抽取模型不可用：插件未配置 dsh-kylin-vibe/provider 的 model.{provider, model}，也未捕获到宿主会话的当前模型路由。二选一：' +
   '①在宿主会话里发送一条消息（建库表单选定的模型会随 agent 代建自动生效），然后重新发起索引；' +
-  '②在插件配置中显式设置 model.provider 与 model.model（两项都必填）'
+  '②在插件配置中显式设置 model.provider 与 model.model（两项都必填）' +
+  '。插件刚热重载或宿主刚重启时，会话路由监听器尚未收到事件——发一条消息即可（v0.1.11 起上次见到的路由会跨重载保留）'
 
 /** patch 行 config 是普通对象：逐字段防御钳制（学 automation Config 处理）。 */
 export function clampConfig(raw: ProviderConfigInput, env: NodeJS.ProcessEnv = process.env): ProviderConfig {  const model = raw.model != null
@@ -231,6 +232,16 @@ export class LocalGraphRagProvider implements GraphRagProvider {
     const route = this.deps.routes?.routeFor(sessionId) ?? null
     if (route === null) return null
     return llmCompleterOf(ctx, route, this.config.retry)
+  }
+
+  /** 抽取模型不可用的原因（status 暴露，面板/agent 可见；null = 可用）。
+   * 与 completer() 同一判定序：直注 > 宿主 llm 服务 > 显式 model > 会话路由。 */
+  llmUnavailableReason(): 'no-llm-service' | 'no-route' | null {
+    if (this.directLlm !== null) return null
+    const ctx = this.deps.ctx
+    if (ctx === null || llmServiceOf(ctx) === null) return 'no-llm-service'
+    if (this.config.model !== null) return null
+    return (this.deps.routes?.routeFor(undefined) ?? null) === null ? 'no-route' : null
   }
 
   /** 视觉链路（可选）：附件服务缺席或模型路由未定 → null（ingest 据此降级）。
@@ -486,7 +497,8 @@ export class LocalGraphRagProvider implements GraphRagProvider {
       graph: { entities: c.entities, relations: c.relations, communities: c.communities },
       lastIndexAt: kb.lastIndexedAt,
       staleness: { changedSinceIndex: sources.filter(s => s.state === 'pending' || s.state === 'extracting').length },
-      llmAvailable: this.completer() !== null,
+      llmAvailable: this.llmUnavailableReason() === null,
+      llmUnavailableReason: this.llmUnavailableReason(),
       kbsOverview: [],
     }
   }
@@ -524,7 +536,8 @@ export class LocalGraphRagProvider implements GraphRagProvider {
       graph: { entities, relations, communities },
       lastIndexAt: null,
       staleness: { changedSinceIndex: 0 },
-      llmAvailable: this.completer() !== null,
+      llmAvailable: this.llmUnavailableReason() === null,
+      llmUnavailableReason: this.llmUnavailableReason(),
       kbsOverview: overview,
     }
   }
@@ -1014,6 +1027,11 @@ export function apply(ctx: Context, rawConfig: ProviderConfigInput = {}): void {
   const config = clampConfig(rawConfig)
   // 会话模型路由跟随：显式配置 model 缺省时，抽取自动用宿主会话当前模型
   // （建库表单选定的模型经 agent 代建 → 会话 durable 选择 → 此处捕获，全链路打通）
-  const provider = new LocalGraphRagProvider(config, { ctx, routes: watchSessionRoutes(ctx) }, declaredKbsOf(rawConfig))
+  // 路由跨热重载保留（v0.1.11）：上次见到的会话路由落盘，重载后面板触发的索引不再立刻 NO_PROVIDER
+  const provider = new LocalGraphRagProvider(
+    config,
+    { ctx, routes: watchSessionRoutes(ctx, { load: () => loadLastRoute(config.dataDir), save: route => saveLastRoute(config.dataDir, route) }) },
+    declaredKbsOf(rawConfig),
+  )
   ctx.effect(() => service.register(provider), 'dsh-kylin-vibe: provider registration')
 }

@@ -320,6 +320,10 @@ export interface IndexStatus {
   readonly lastIndexAt: number | null
   readonly staleness: { readonly changedSinceIndex: number }
   readonly llmAvailable: boolean
+  /** v0.1.11 诊断：抽取模型不可用的原因（null = 可用）。热重载后路由监听器重建、
+   * 内存里没有「最近路由」时面板触发的索引立刻 NO_PROVIDER，此前无从判断是
+   * 宿主 llm 服务缺席还是路由未捕获。 */
+  readonly llmUnavailableReason?: 'no-llm-service' | 'no-route' | null
   /** 总览模式（未指定 kb）：全部 KB 概览。 */
   readonly kbsOverview: readonly {
     readonly name: string

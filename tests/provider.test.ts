@@ -2,14 +2,14 @@
  * 与降级矩阵 / KB 生命周期与解析链（0207 §2）。 */
 
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 
 import type { Context } from '@deepseek-ai/cordis'
 
-import { callerFrom, llmCompleterOf, resolveDataDir, watchSessionRoutes, workspaceDir } from '../src/adapter.ts'
+import { callerFrom, lastRouteFile, loadLastRoute, llmCompleterOf, resolveDataDir, saveLastRoute, watchSessionRoutes, workspaceDir } from '../src/adapter.ts'
 import { GraphRagServiceImpl, type GraphRagProvider } from '../src/index.ts'
 import { clampConfig, declaredKbsOf, LocalGraphRagProvider } from '../src/provider.ts'
 import { SqliteGraphStore } from '../src/core/graphstore.ts'
@@ -178,9 +178,39 @@ describe('watchSessionRoutes', () => {
     assert.deepEqual(w.routeFor('missing'), { provider: 'p1b', model: 'm1b' })
   })
 
-  test('事件面缺席或注册抛错 → null（静默降级，不影响宿主）', () => {
-    assert.equal(watchSessionRoutes({} as unknown as Context), null)
-    assert.equal(watchSessionRoutes({ on: () => { throw new Error('event bus dead') } } as unknown as Context), null)
+  test('事件面缺席或注册抛错 → 仍返回 watcher（routeFor 为 null），不影响宿主', () => {
+    assert.equal(watchSessionRoutes({} as unknown as Context).routeFor(), null)
+    assert.equal(watchSessionRoutes({ on: () => { throw new Error('event bus dead') } } as unknown as Context).routeFor(), null)
+  })
+
+  test('持久化（v0.1.11）：load 的路由无事件即可用；路由变化才 save；save 抛错不影响内存态', () => {
+    const { ctx, fire } = ctxWithOn()
+    const saved: unknown[] = []
+    const w = watchSessionRoutes(ctx, { load: () => ({ provider: 'p0', model: 'm0' }), save: r => { saved.push(r) } })
+    assert.deepEqual(w.routeFor(), { provider: 'p0', model: 'm0' })
+    fire({ id: 's1' }, headerEvent('p1', 'm1'))
+    assert.deepEqual(w.routeFor(), { provider: 'p1', model: 'm1' })
+    fire({ id: 's1' }, headerEvent('p1', 'm1'))
+    assert.deepEqual(saved, [{ provider: 'p1', model: 'm1' }], '同一路由重复不重复落盘')
+    const w2 = watchSessionRoutes(ctx, { load: () => ({ provider: 'p0', model: 'm0' }), save: () => { throw new Error('disk full') } })
+    fire({ id: 's9' }, headerEvent('p9', 'm9'))
+    assert.deepEqual(w2.routeFor(), { provider: 'p9', model: 'm9' }, 'save 失败不影响内存态')
+  })
+
+  test('loadLastRoute/saveLastRoute：原子落盘往返；坏文件或空字段 → null', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'graphrag-route-file-'))
+    try {
+      assert.equal(loadLastRoute(dir), null)
+      saveLastRoute(dir, { provider: 'p', model: 'm', maxTokens: 4096 })
+      assert.deepEqual(loadLastRoute(dir), { provider: 'p', model: 'm', maxTokens: 4096 })
+      assert.ok(existsSync(lastRouteFile(dir)))
+      writeFileSync(lastRouteFile(dir), '{"provider":"","model":"m"}')
+      assert.equal(loadLastRoute(dir), null)
+      writeFileSync(lastRouteFile(dir), 'not json')
+      assert.equal(loadLastRoute(dir), null)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
@@ -208,6 +238,35 @@ describe('抽取模型跟随（provider 配置缺省不再拒绝）', () => {
     dir = mkdtempSync(join(tmpdir(), 'graphrag-route-'))
     mkdirSync(join(dir, 'docs'), { recursive: true })
     writeFileSync(join(dir, 'docs', 'a.md'), '订单服务使用库存服务。\n')
+  })
+
+  test('status 暴露 llmUnavailableReason；热重载后监听器聋掉但持久化路由在 → llmAvailable（v0.1.11）', async () => {
+    // 真机形态（2026-12-22）：0.1.10 热重载后 ctx.on 不再触发、内存无路由 → 面板索引 NO_PROVIDER
+    const deafCtx = { llm: { stream: function* () {} }, on: () => () => {} } as unknown as Context
+    const dataDir = mkdtempSync(join(tmpdir(), 'graphrag-reload-'))
+    try {
+      saveLastRoute(dataDir, { provider: 'pX', model: 'mX' })
+      const persisted = new LocalGraphRagProvider(
+        clampConfig({ dataDir }),
+        { ctx: deafCtx, routes: watchSessionRoutes(deafCtx, { load: () => loadLastRoute(dataDir), save: r => saveLastRoute(dataDir, r) }) },
+        [],
+      )
+      const st = await persisted.status()
+      assert.equal(st.llmAvailable, true)
+      assert.equal(st.llmUnavailableReason, null)
+
+      const noRoute = new LocalGraphRagProvider(clampConfig({ dataDir: join(dataDir, 'r2') }), { ctx: deafCtx, routes: watchSessionRoutes(deafCtx) }, [])
+      const st2 = await noRoute.status()
+      assert.equal(st2.llmAvailable, false)
+      assert.equal(st2.llmUnavailableReason, 'no-route')
+
+      const noLlm = new LocalGraphRagProvider(clampConfig({ dataDir: join(dataDir, 'r3') }), { ctx: null }, [])
+      const st3 = await noLlm.status()
+      assert.equal(st3.llmAvailable, false)
+      assert.equal(st3.llmUnavailableReason, 'no-llm-service')
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true })
+    }
   })
 
   test('配置缺省 + 会话路由 → index 用该会话当前模型启动；不传 sessionId 回落全局最新', async () => {

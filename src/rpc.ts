@@ -66,8 +66,33 @@ export function registerKbRpc(ctx: Context, resolve: (pin?: string) => GraphRagP
   }).webServer!.register({
     kind: 'prefix',
     path: RPC_CHANNEL,
-    handler: (req: unknown, res: unknown): void => { void serveRpcRequest(ctx, resolve, req as never, res as never) },
+    // 任何未捕获异常都必须落到 JSON 信封（v0.1.11）：此前 handler 内若在 reply 前
+    // 抛错（围栏读取/URL 解析/序列化），响应永远不写出，宿主 connection 层只会
+    // 报「invalid server-response failure」，用户看不到真实原因。
+    handler: (req: unknown, res: unknown): void => {
+      void serveRpcRequest(ctx, resolve, req as never, res as never)
+        .catch(err => { replyInternalError(res as import('node:http').ServerResponse, err) })
+    },
   }), 'dsh-kylin-vibe: rpc channel') as unknown as () => void
+}
+
+/** JSON 序列化护栏：node:sqlite 的 BigInt 若漏进结果，JSON.stringify 会抛
+ * TypeError（writeHead 已发出、body 为空 → 连接层报 invalid server-response）。 */
+function rpcReplacer(_key: string, value: unknown): unknown {
+  return typeof value === 'bigint' ? Number(value) : value
+}
+
+/** 兜底响应：headers 未发出时回 500 + JSON 信封（rpcId 尽量取请求里的）；已发出则只收尾。 */
+function replyInternalError(res: import('node:http').ServerResponse, err: unknown): void {
+  try {
+    if (res.headersSent) { res.end(); return }
+    const rpcId = (res as unknown as { __rpcId?: unknown }).__rpcId
+    const message = err instanceof Error ? err.message : String(err)
+    res.writeHead(500, { 'content-type': 'application/json', connection: 'close' })
+    res.end(JSON.stringify({ type: 'server-response', rpcId: typeof rpcId === 'string' ? rpcId : 'internal-error', result: fail('internal', `handler crashed: ${message}`) }, rpcReplacer))
+  } catch {
+    try { res.destroy() } catch { /* 已断开 */ }
+  }
 }
 
 async function serveRpcRequest(
@@ -78,7 +103,7 @@ async function serveRpcRequest(
 ): Promise<void> {
   const reply = (status: number, payload: unknown): void => {
     res.writeHead(status, { 'content-type': 'application/json', connection: 'close' })
-    res.end(JSON.stringify(payload))
+    res.end(JSON.stringify(payload, rpcReplacer))
   }
   const connection = (ctx as unknown as {
     connection?: { requestRejection?(r: unknown): number | undefined }
@@ -148,6 +173,8 @@ async function serveRpcRequest(
     reply(200, { type: 'server-response', rpcId: envelope.rpcId, result: fail('INVALID', 'method does not match endpoint') })
     return
   }
+  // 供兜底响应回填 rpcId（连接层按 rpcId 配对）
+  ;(res as unknown as { __rpcId?: unknown }).__rpcId = envelope.rpcId
   const result = await handleKbRpc(resolve, envelope.method, envelope.payload, abort.signal)
   reply(200, { type: 'server-response', rpcId: envelope.rpcId, result })
 }

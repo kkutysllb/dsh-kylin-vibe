@@ -8,6 +8,7 @@
  */
 
 import { createHash } from 'node:crypto'
+import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -170,26 +171,37 @@ export function routeFromSessionEvent(event: unknown): LlmRoute | null {
     : null
 }
 
-/** 监听宿主会话事件流记录模型路由：按会话各留最新一条，另留全局最新一条。
- * 纯观察者——事件面缺席/载荷形变/注册抛错一律静默降级（返回 null = 无跟随
- * 能力，抽取回落到显式配置或 NO_PROVIDER 指引），绝不影响宿主事件总线。 */
-export function watchSessionRoutes(ctx: Context): SessionRouteWatcher | null {
-  const on = (ctx as { on?: unknown } & Context).on
-  if (typeof on !== 'function') return null
+/** 路由持久化面（v0.1.11）：插件热重载/宿主重启后监听器重建，内存里的「全局
+ * 最近路由」随之丢失——面板触发的索引没有会话 id 可跟随，立刻 NO_PROVIDER
+ * （2026-12-22 真机：0.1.10 更新后首次索引失败）。上次见到的路由落盘后跨重载
+ * 保留。load 返回 null = 无记录；save 由实现方吞错。 */
+export interface SessionRouteStore {
+  load?(): LlmRoute | null
+  save?(route: LlmRoute): void
+}
+
+/** 监听宿主会话事件流记录模型路由：按会话各留最新一条，另留全局最新一条
+ * （可跨重载持久化）。纯观察者——事件面缺席/载荷形变/注册抛错一律静默降级，
+ * 绝不影响宿主事件总线；监听挂不上时仍返回 watcher（至少能用持久化路由）。 */
+export function watchSessionRoutes(ctx: Context, store: SessionRouteStore = {}): SessionRouteWatcher {
   const bySession = new Map<string, LlmRoute>()
-  let latest: LlmRoute | null = null
-  try {
-    ;(on as (name: string, handler: (session: unknown, event: unknown) => void) => unknown).call(ctx, 'session/event', (session: unknown, event: unknown) => {
-      try {
-        const route = routeFromSessionEvent(event)
-        if (route === null) return
-        const id = (session as { id?: unknown } | null | undefined)?.id
-        if (typeof id === 'string') bySession.set(id, route)
-        latest = route
-      } catch { /* 载荷形变：忽略本条 */ }
-    })
-  } catch {
-    return null
+  let latest: LlmRoute | null = loadRouteSafely(store)
+  const on = (ctx as { on?: unknown } & Context).on
+  if (typeof on === 'function') {
+    try {
+      ;(on as (name: string, handler: (session: unknown, event: unknown) => void) => unknown).call(ctx, 'session/event', (session: unknown, event: unknown) => {
+        try {
+          const route = routeFromSessionEvent(event)
+          if (route === null) return
+          const id = (session as { id?: unknown } | null | undefined)?.id
+          if (typeof id === 'string') bySession.set(id, route)
+          if (latest === null || JSON.stringify(latest) !== JSON.stringify(route)) {
+            latest = route
+            try { store.save?.(route) } catch { /* 持久化失败不影响内存态 */ }
+          }
+        } catch { /* 载荷形变：忽略本条 */ }
+      })
+    } catch { /* 事件面缺席：只剩持久化路由 */ }
   }
   return {
     routeFor(sessionId?: string): LlmRoute | null {
@@ -200,6 +212,36 @@ export function watchSessionRoutes(ctx: Context): SessionRouteWatcher | null {
       return latest
     },
   }
+}
+
+function loadRouteSafely(store: SessionRouteStore): LlmRoute | null {
+  try { return store.load?.() ?? null } catch { return null }
+}
+
+// ── 路由持久化文件：<dataDir>/last-route.json（只有 provider/model 名，无凭据）──
+
+export function lastRouteFile(dataDir: string): string {
+  return join(dataDir, 'last-route.json')
+}
+
+export function loadLastRoute(dataDir: string): LlmRoute | null {
+  try {
+    const raw = JSON.parse(readFileSync(lastRouteFile(dataDir), 'utf8')) as Partial<LlmRoute>
+    if (typeof raw.provider === 'string' && raw.provider !== '' && typeof raw.model === 'string' && raw.model !== '') {
+      return typeof raw.maxTokens === 'number' ? { provider: raw.provider, model: raw.model, maxTokens: raw.maxTokens } : { provider: raw.provider, model: raw.model }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+/** 原子写（tmp + rename），每次路由变化调用；调用方已吞错。 */
+export function saveLastRoute(dataDir: string, route: LlmRoute): void {
+  const target = lastRouteFile(dataDir)
+  const tmp = `${target}.tmp`
+  writeFileSync(tmp, JSON.stringify(route))
+  renameSync(tmp, target)
 }
 
 // ── ctx.llm → LlmCompleter ──────────────────────────────────────────────────
