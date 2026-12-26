@@ -146,10 +146,10 @@ function defByName(name: string): { execute: (args: unknown, exec: unknown) => P
 
 describe('五工具契约（端到端）', () => {
 
-  test('工具名册 5 个 + 公告段文案注入', () => {
+  test('工具名册 6 个 + 公告段文案注入', () => {
     assert.deepEqual(defs.map(d => (d as { name: string }).name),
-      ['graphrag_query', 'graphrag_graph', 'graphrag_status', 'graphrag_index', 'graphrag_forget'])
-    assert.equal(MUTATING_TOOLS.size, 2)
+      ['graphrag_query', 'graphrag_graph', 'graphrag_status', 'graphrag_index', 'graphrag_forget', 'graphrag_remember'])
+    assert.equal(MUTATING_TOOLS.size, 3)
     assert.ok(ANNOUNCEMENT.includes('graphrag_query') && ANNOUNCEMENT.includes('path+lines'))
     assert.ok(ANNOUNCEMENT.length <= 300, `公告 ${ANNOUNCEMENT.length} 字应 ≤300`)
     assert.ok(ANNOUNCEMENT.includes('mode=auto') && ANNOUNCEMENT.includes('影响面') && ANNOUNCEMENT.includes('grep/glob'))
@@ -378,7 +378,7 @@ describe('审批门（0204 §3 边界）', () => {
 
 describe('apply 挂载接线（seam → 工具面）', () => {
 
-  test('挂载：5 工具注册到根 agent + 公告段 + pre-execute 拦截 index', async () => {
+  test('挂载：6 工具注册到根 agent + 公告段 + pre-execute 拦截 index', async () => {
     const stub = hostStub()
     ;(stub.ctx as unknown as { graphrag?: unknown }).graphrag = service
     applyTools(stub.ctx, {})
@@ -387,8 +387,8 @@ describe('apply 挂载接线（seam → 工具面）', () => {
     assert.equal(stub.registered.sections[0]!.name, 'plugin:dsh-kylin-vibe/tool')
     assert.equal(stub.registered.sections[0]!.order, 210)
     assert.equal(typeof stub.registered.sections[0]!.text, 'function', '公告段 text 应为动态函数')
-    // 5 工具挂到根 agent 的 scoped tools
-    assert.equal(stub.registered.agentTools.length, 5)
+    // 6 工具挂到根 agent 的 scoped tools
+    assert.equal(stub.registered.agentTools.length, 6)
     // pre-execute：index 调用被升级为 ask（next 先行 allow → 决策替换）
     const hook = stub.listeners.get('tools/pre-execute') as
       (exec: unknown, next: () => Promise<{ kind: string }>) => Promise<unknown>
@@ -470,7 +470,7 @@ describe('apply 挂载接线（seam → 工具面）', () => {
     skillsStub(off)
     assert.doesNotThrow(() => { applyTools(off.ctx, {}) })
     assert.equal(off.registered.skills.length, 0, '默认不应注册 runtime Skill')
-    assert.equal(off.registered.agentTools.length, 5, '默认关不影响五工具挂载')
+    assert.equal(off.registered.agentTools.length, 6, '默认关不影响六工具挂载')
 
     // 显式 opt-in：playbookSkill=true 且 skills 可用时注册完整定义
     const on = hostStub()
@@ -489,7 +489,7 @@ describe('apply 挂载接线（seam → 工具面）', () => {
     ;(stub2.ctx as unknown as { graphrag?: unknown }).graphrag = service
     assert.doesNotThrow(() => { applyTools(stub2.ctx, { playbookSkill: true }) })
     assert.equal(stub2.registered.skills.length, 0)
-    assert.equal(stub2.registered.agentTools.length, 5, 'skills 缺席不影响五工具挂载')
+    assert.equal(stub2.registered.agentTools.length, 6, 'skills 缺席不影响六工具挂载')
   })
 
   test('回归：never 会话 pre-execute 直接拒绝（不产生必败 ask）；mutatingApproval=allow 放行', async () => {
@@ -553,11 +553,11 @@ describe('apply 挂载接线（seam → 工具面）', () => {
 
   // ── v0.1.6 回归：DSH 0.2.2-rc.3 删除 AgentRegistry.roots() 导致安装失败 ──────
 
-  test('回归 DSH ≥0.2.2-rc.2：注册表只有 list()（无 roots）→ 激活不抛错、5 工具照常挂载', () => {
+  test('回归 DSH ≥0.2.2-rc.2：注册表只有 list()（无 roots）→ 激活不抛错、6 工具照常挂载', () => {
     const stub = hostStub([], 'list')
     ;(stub.ctx as unknown as { graphrag?: unknown }).graphrag = service
     assert.doesNotThrow(() => { applyTools(stub.ctx, {}) }, 'ctx.agents.roots is not a function 不得再冒泡到激活期')
-    assert.equal(stub.registered.agentTools.length, 5)
+    assert.equal(stub.registered.agentTools.length, 6)
   })
 
   test('回归：注册表两种读法都抛错 → apply 不抛错（不判定安装失败），agent/created 仍能挂载', () => {
@@ -567,7 +567,7 @@ describe('apply 挂载接线（seam → 工具面）', () => {
     assert.equal(stub.registered.agentTools.length, 0)
     const created = stub.listeners.get('agent/created') as (p: unknown) => void
     created(stub.agents[0])
-    assert.equal(stub.registered.agentTools.length, 5)
+    assert.equal(stub.registered.agentTools.length, 6)
   })
 
   test('回归：注册表没有任何读法（agents={}）→ apply 不抛错，事件兜底挂载', () => {
@@ -576,18 +576,18 @@ describe('apply 挂载接线（seam → 工具面）', () => {
     assert.doesNotThrow(() => { applyTools(stub.ctx, {}) })
     const created = stub.listeners.get('agent/created') as (p: unknown) => void
     created(stub.agents[0])
-    assert.equal(stub.registered.agentTools.length, 5)
+    assert.equal(stub.registered.agentTools.length, 6)
   })
 
   test('兼容保留：roots() 存在时仍按根集过滤，子代理不重复挂载', () => {
     const stub = hostStub([], 'roots')
     ;(stub.ctx as unknown as { graphrag?: unknown }).graphrag = service
     applyTools(stub.ctx, {})
-    assert.equal(stub.registered.agentTools.length, 5)
+    assert.equal(stub.registered.agentTools.length, 6)
     const created = stub.listeners.get('agent/created') as (p: unknown) => void
     const scoped = (stub.agents[0] as { ctx: unknown }).ctx
     created({ agent: { id: 'child-1', session: { id: 'sess-child' }, ctx: scoped } })
-    assert.equal(stub.registered.agentTools.length, 5, '子代理不属于根集，不应再挂 5 个工具')
+    assert.equal(stub.registered.agentTools.length, 6, '子代理不属于根集，不应再挂 6 个工具')
   })
 })
 
@@ -787,3 +787,45 @@ describe('pre-execute 契约（M4：先 next 后决策 / 非 allow 透传）', (
     assert.equal(approvalDecision(exec, false), undefined)
   })
 })
+
+describe('graphrag_remember（P2 受控写入）', () => {
+  test('审批门：默认 ask；never 会话拒绝并给出面板/配置出路；mutatingApproval=allow 放行', () => {
+    const signal = new AbortController().signal
+    const args = { kb: '记忆库', note: '网关服务依赖监控平台的告警聚合接口' }
+    const ask = approvalDecision({ name: 'graphrag_remember', arguments: args, signal }, true)
+    assert.ok(ask?.kind === 'ask')
+    assert.ok((ask as { reason: string }).reason.includes('graphrag_remember'))
+    assert.ok((ask as { reason: string }).reason.includes('记忆库'))
+    assert.match((ask as { displayReason: { zh: string } }).displayReason.zh, /待复核队列/)
+
+    const deny = approvalDecision({ name: 'graphrag_remember', arguments: args, signal }, true, undefined, { approvalPolicy: 'never' })
+    assert.equal(deny?.kind, 'deny')
+    const denyReason = (deny as { reason: string }).reason
+    assert.ok(denyReason.includes('approval policy = never'))
+    assert.ok(denyReason.includes('graphrag_remember'))
+    assert.ok(denyReason.includes('不要重试'))
+    assert.ok(denyReason.includes('面板'), '给出面板出路')
+
+    assert.equal(approvalDecision({ name: 'graphrag_remember', arguments: args, signal }, true, undefined, { mutatingApproval: 'allow' }), undefined)
+    assert.equal(approvalDecision({ name: 'graphrag_remember', arguments: args, signal }, true, undefined, { sandboxMode: 'danger-full-access' }), undefined)
+    assert.equal(approvalDecision({ name: 'graphrag_remember', arguments: args, signal }, false), undefined)
+  })
+
+  test('execute：审批通过后写入 pending；非法参数拒绝', async () => {
+    const f = defs.find(d => (d as { name: string }).name === 'graphrag_remember') as {
+      execute: (args: unknown, exec: unknown) => Promise<unknown>
+    }
+    const bad = await f.execute({ note: '' }, execOf({})) as { ok: boolean; error: { code: string } }
+    assert.equal(bad.ok, false)
+    assert.equal(bad.error.code, 'invalid')
+    const good = await f.execute({ kb: '工具冒烟库', note: '结论：网关服务依赖监控平台。', title: '依赖结论', tags: ['依赖'], sourceRef: 'docs/a.md' }, execOf({})) as {
+      ok: boolean; value: { noteId: string; status: string; kb: string; note: string }
+    }
+    assert.equal(good.ok, true)
+    assert.equal(good.value.status, 'pending')
+    assert.equal(good.value.kb, '工具冒烟库')
+    assert.ok(good.value.note.includes('待复核'))
+    assert.ok(good.value.noteId.length > 0)
+  })
+})
+

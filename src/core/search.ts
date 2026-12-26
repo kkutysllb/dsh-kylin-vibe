@@ -57,7 +57,11 @@ export function searchLocal(store: SqliteGraphStore, question: string, opts: Loc
   const chunkSeedIds = new Set<number>()
   for (const h of chunkHits) for (const id of store.entitiesInChunk(h.chunk.id)) chunkSeedIds.add(id)
   if (seedHits.length === 0 && chunkSeedIds.size === 0) {
+    if (chunkHits.length === 0) {
     throw new GraphRagError('NO_SEED', `词法未命中实体（terms=${terms.length}）`)
+    }
+    // 纯 chunk FTS 命中、无实体 mention（如 P2 记忆笔记等受控来源）：证据直出，
+    // 跳过实体/关系层与 PPR，chunk 证据仍带 path+lines（证据纪律不降级）。
   }
 
   const entities = store.allEntities()

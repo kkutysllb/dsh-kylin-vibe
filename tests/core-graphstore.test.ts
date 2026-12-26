@@ -238,7 +238,7 @@ describe('事务与恢复', () => {
     assert.equal(s2.counts().entities, 2)
     assert.ok(s2.getEntity('搜索服务'))
     assert.equal(s2.searchChunks(['搜索服', '库存服'], 3).length, 1)
-    assert.equal(s2.meta('schema_version'), '3')
+    assert.equal(s2.meta('schema_version'), '4')
     s2.close()
   })
 
@@ -449,7 +449,7 @@ describe('来源 lineage 与 forget dry-run（P1）', () => {
     } finally { s.close() }
     const s2 = new SqliteGraphStore(path)
     try {
-      assert.equal(s2.meta('schema_version'), '3')
+      assert.equal(s2.meta('schema_version'), '4')
       assert.equal(s2.meta('merge_rule_version'), 'norm-name-v1')
       const sum = s2.sourceDerived(s2.getSource('mig.md')!.id)
       assert.ok(sum)

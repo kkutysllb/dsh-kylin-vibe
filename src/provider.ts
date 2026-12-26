@@ -5,7 +5,7 @@
  * 不触碰工具面（tool.ts）。
  */
 
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { copyFileSync, mkdirSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 
@@ -23,7 +23,7 @@ import {
 } from './core/proactive.ts'
 import { extractTerms } from './core/lexical.ts'
 import { KbRegistry, migrateLegacyWorkspaces } from './core/kb.ts'
-import { SqliteGraphStore } from './core/graphstore.ts'
+import { MEMORY_NOTE_PATH_PREFIX, SqliteGraphStore, type MemoryNoteRow } from './core/graphstore.ts'
 import { diffAgainstIndex, scanRoots } from './core/scanner.ts'
 import { lexicalGlobalScorer, searchGlobal, searchLocal, searchTraversal, type GlobalScorer } from './core/search.ts'
 import {
@@ -33,9 +33,19 @@ import {
   type IndexProgress, type KnowledgeBase, type IndexReport, type IndexStatus, type Subgraph,
 } from './core/types.ts'
 import type { Context } from '@deepseek-ai/cordis'
-import { GraphRagServiceImpl, type EntityCard, type GraphRagProvider, type HealthReport, type IndexOptions, type KbRef, type QueryInput, type ReviewSample, type TraverseInput } from './index.ts'
+import { GraphRagServiceImpl, type EntityCard, type GraphRagProvider, type HealthReport, type IndexOptions, type KbRef, type MemoryNoteView, type QueryInput, type ReviewSample, type TraverseInput } from './index.ts'
 
 // ── 配置（0205 §7 / 0207 §2：防御性钳制）───────────────────────────────────
+
+function noteViewOf(row: MemoryNoteRow): MemoryNoteView {
+  return {
+    id: row.id, title: row.title, note: row.note, tags: row.tags,
+    evidence: row.evidence, sourceRef: row.sourceRef, status: row.status,
+    createdAt: row.createdAt, reviewedAt: row.reviewedAt,
+    reviewActor: row.reviewActor, reviewReason: row.reviewReason,
+    sourcePath: row.sourceId === null ? null : MEMORY_NOTE_PATH_PREFIX + row.id,
+  }
+}
 
 export interface ProviderConfigInput {
   /** patch 行 config 是普通对象：字段按 unknown 防御钳制。 */
@@ -1005,6 +1015,63 @@ export class LocalGraphRagProvider implements GraphRagProvider {
       started = this.indexBackground({ id: kb.id }, {}).started
     } catch { /* 模型不可用等：文件已落，下次索引自动收编 */ }
     return { file, started }
+  }
+
+  // ── P2 受控写入（graphrag_remember / 待复核笔记）─────────────────────────
+  // 只写 memory_note 队列（pending），绝不直接进图谱/检索；合入走 approveNote。
+  rememberNote(
+    target: KbRef | undefined,
+    input: { readonly note: string; readonly title?: string; readonly tags?: readonly string[]; readonly evidence?: string; readonly sourceRef?: string },
+    cwd?: string,
+  ): { readonly noteId: string; readonly status: 'pending'; readonly kb: string } {
+    const kb = this.resolveKb(target, cwd)
+    const note = input.note.trim()
+    if (note === '') throw new GraphRagError('INVALID', 'note 不能为空')
+    if (note.length > 8000) throw new GraphRagError('INVALID', 'note 超过 8000 字符上限')
+    const title = (input.title ?? '').trim() !== '' ? (input.title as string).trim().slice(0, 120) : '未命名笔记'
+    const tags = (input.tags ?? [])
+      .filter((t): t is string => typeof t === 'string' && t.trim() !== '')
+      .map(t => t.trim().slice(0, 40))
+      .slice(0, 16)
+    const row = this.storeOf(kb).addMemoryNote({
+      id: randomUUID(),
+      title,
+      note,
+      tags,
+      evidence: input.evidence === undefined || input.evidence.trim() === '' ? null : input.evidence.trim().slice(0, 2000),
+      sourceRef: input.sourceRef === undefined || input.sourceRef.trim() === '' ? null : input.sourceRef.trim().slice(0, 400),
+      createdAt: Date.now(),
+    })
+    return { noteId: row.id, status: 'pending', kb: kb.name }
+  }
+
+  /** 待复核清单（面板「待复核笔记」区块；支持按 KB 定位）。 */
+  listPendingNotes(target: KbRef | undefined, cwd?: string): readonly MemoryNoteView[] {
+    const kb = this.resolveKb(target, cwd)
+    return this.storeOf(kb).listMemoryNotes('pending').map(noteViewOf)
+  }
+
+  /** 审批合入：pending → approved，落受控来源 state='note' + 单 chunk + FTS。
+   * 不触发抽取/归并/社区（不污染原文抽取）；错误码 NOTE_NOT_FOUND /
+   * NOTE_ALREADY_REVIEWED 语义见 graphstore.reviewMemoryNote。 */
+  approveNote(target: KbRef | undefined, noteId: string, cwd?: string, actor = 'panel'): MemoryNoteView {
+    const kb = this.resolveKb(target, cwd)
+    const row = this.storeOf(kb).reviewMemoryNote(noteId, 'approve', { actor })
+    return noteViewOf(row)
+  }
+
+  /** 拒绝：pending → rejected。不写任何来源/chunk（拒绝不留污染）。 */
+  rejectNote(target: KbRef | undefined, noteId: string, reason: string | null, cwd?: string, actor = 'panel'): MemoryNoteView {
+    const kb = this.resolveKb(target, cwd)
+    const row = this.storeOf(kb).reviewMemoryNote(noteId, 'reject', { actor, reason })
+    return noteViewOf(row)
+  }
+
+  /** 单条笔记复核状态（含合入来源 path/chunk；面板详情与审计用）。 */
+  getMemoryNote(target: KbRef | undefined, noteId: string, cwd?: string): MemoryNoteView | null {
+    const kb = this.resolveKb(target, cwd)
+    const row = this.storeOf(kb).getMemoryNote(noteId)
+    return row === null ? null : noteViewOf(row)
   }
 
   /** 已入库来源清单（含陈旧/失败，供面板管理）。isNote 用 realpath 比较

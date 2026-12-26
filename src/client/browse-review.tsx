@@ -6,7 +6,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
-import { unwrap, type CommunityView, type EntityCard, type EvidenceTextResult, type HealthReport, type KnowledgeSource, type ReviewSample } from './protocol.ts'
+import { unwrap, type CommunityView, type EntityCard, type EvidenceTextResult, type HealthReport, type KnowledgeSource, type PendingNoteView, type ReviewSample } from './protocol.ts'
 import { IdentityTab } from './identity.tsx'
 import type { KbRuntime, Translate } from './runtime.ts'
 import { RPC_CHANNEL } from './runtime.ts'
@@ -1262,6 +1262,8 @@ function ManageTab(props: {
   const [rootsSaved, setRootsSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [busyPath, setBusyPath] = useState<string | null>(null)
+  const [pendingNotes, setPendingNotes] = useState<readonly PendingNoteView[]>([])
+  const [busyNote, setBusyNote] = useState<string | null>(null)
 
   const loadSources = (): void => {
     void unwrap(runtime.rpc.call(RPC_CHANNEL, 'sources', { id: kbId }))
@@ -1274,6 +1276,26 @@ function ManageTab(props: {
       .catch(() => setChanges(null))
   }
   useEffect(() => { loadSources(); loadChanges() }, [kbId])
+
+  const loadPendingNotes = (): void => {
+    void unwrap(runtime.rpc.call(RPC_CHANNEL, 'listPendingNotes', { id: kbId }))
+      .then(v => setPendingNotes(v as readonly PendingNoteView[]))
+      .catch(() => setPendingNotes([]))
+  }
+  useEffect(() => { loadPendingNotes() }, [kbId])
+
+  const reviewNote = (noteId: string, decision: 'approveNote' | 'rejectNote'): void => {
+    setBusyNote(noteId)
+    void unwrap(runtime.rpc.call(RPC_CHANNEL, decision, { id: kbId, noteId }))
+      .then((v) => {
+        const ok = (v as { status?: string }).status === 'approved'
+        runtime.pushNotice(ok ? t('managePendingApproved') : t('managePendingRejected'))
+        loadPendingNotes()
+        loadSources()
+      })
+      .catch(err => runtime.pushNotice(`${t('managePendingFailed')}: ${String(err)}`))
+      .finally(() => setBusyNote(null))
+  }
 
   const addText = (): void => {
     if (text.trim() === '') return
@@ -1340,6 +1362,23 @@ function ManageTab(props: {
 
   return (
     <div>
+      <div className='gv-card'>
+        <div className='gv-card-head'><span className='gv-name'>{t('managePendingTitle')}</span></div>
+        {pendingNotes.length === 0 && <div className='gv-empty'>{t('managePendingEmpty')}</div>}
+        {pendingNotes.map(pn => (
+          <div key={pn.id} style={{ borderBottom: '1px solid var(--gv-border, #e5e5e5)', padding: '8px 0' }}>
+            <div style={{ fontWeight: 600 }}>{pn.title}</div>
+            <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{pn.note}</div>
+            {pn.tags.length > 0 && <div style={{ marginTop: 4, opacity: 0.75 }}>{t('managePendingTags')}: {pn.tags.join(', ')}</div>}
+            {pn.evidence !== null && <div style={{ marginTop: 2, opacity: 0.75 }}>{t('managePendingEvidence')}: {pn.evidence}</div>}
+            {pn.sourceRef !== null && <div style={{ marginTop: 2, opacity: 0.75 }}>{t('managePendingSourceRef')}: {pn.sourceRef}</div>}
+            <div style={{ marginTop: 6, display: 'flex', gap: 8 }}>
+              <button className='gv-btn gv-btn-primary' disabled={busyNote !== null} onClick={() => reviewNote(pn.id, 'approveNote')}>{t('managePendingApprove')}</button>
+              <button className='gv-btn gv-btn-danger' disabled={busyNote !== null} onClick={() => reviewNote(pn.id, 'rejectNote')}>{t('managePendingReject')}</button>
+            </div>
+          </div>
+        ))}
+      </div>
       <div className='gv-card'>
         <div className='gv-card-head'><span className='gv-name'>{t('manageAddTitle')}</span></div>
         <label>{t('manageAddName')}</label>

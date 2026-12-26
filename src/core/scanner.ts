@@ -9,6 +9,7 @@ import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { GraphRagError } from './types.ts'
+import { MEMORY_NOTE_PATH_PREFIX } from './graphstore.ts'
 
 export interface FileFact {
   readonly path: string          // 相对扫描根的规范路径
@@ -143,8 +144,9 @@ export function diffAgainstIndex(
     else if (k.state === 'disabled') continue // 停用=用户主动排除，文件变更也不唤醒
     else if (k.contentHash !== f.contentHash) changed.push(f)
   }
+  // 记忆笔记（memory-note:// 虚拟来源）不在磁盘上，绝不能被 diff 判为「已删除」回收
   const removed = known
-    .filter(k => !scannedPaths.has(k.path) && k.state !== 'deleted')
+    .filter(k => !scannedPaths.has(k.path) && k.state !== 'deleted' && !k.path.startsWith(MEMORY_NOTE_PATH_PREFIX))
     .map(k => k.path)
   return { added, changed, removed }
 }

@@ -104,7 +104,8 @@ export async function runIngest(
   // 恢复扫描：残留 running 批次收敛 + 非终态 source 回 pending（0203 §1.1）
   store.recoverInterruptedBatches()
   for (const s of store.listSources()) {
-    if (s.state !== 'merged' && s.state !== 'deleted' && s.state !== 'disabled') store.setSourceState(s.id, 'pending')
+    // 'note' = 记忆笔记受控来源（终态）：恢复扫描绝不把已合入笔记打回 pending
+    if (s.state !== 'merged' && s.state !== 'deleted' && s.state !== 'disabled' && s.state !== 'note') store.setSourceState(s.id, 'pending')
   }
 
   // ── 阶段 A+B：授权 + 扫描 + diff ──

@@ -98,6 +98,21 @@ export interface EntityNeighbor {
     readonly lastIndexAt: number | null
   }
 
+  /** 记忆笔记视图（P2 受控写入；provider/RPC/面板共享）。 */
+  export interface MemoryNoteView {
+    readonly id: string
+    readonly title: string
+    readonly note: string
+    readonly tags: readonly string[]
+    readonly evidence: string | null
+    readonly sourceRef: string | null
+    readonly status: 'pending' | 'approved' | 'rejected'
+    readonly createdAt: number
+    readonly reviewedAt: number | null
+    readonly reviewActor: string | null
+    readonly reviewReason: string | null
+    readonly sourcePath: string | null
+  }
 export interface GraphRagProvider {
   readonly id: string
   // ── KB 管理面（0207 §2.2）──
@@ -191,6 +206,22 @@ export interface GraphRagProvider {
   proactiveStats?(): ProactiveStats
   setProactiveSettings?(patch: ProactiveSetPatch): ProactiveStats
   proactivePrecheck?(input: ProactivePrecheckInput): Promise<ProactivePrecheckResult>
+
+  // ── P2 受控写入（graphrag_remember / 面板待复核笔记；可选降级面）──
+  /** 受控写入：只落 KB 的待复核队列（pending），绝不直接进图谱/检索。 */
+  rememberNote?(
+    target: KbRef | undefined,
+    input: { readonly note: string; readonly title?: string; readonly tags?: readonly string[]; readonly evidence?: string; readonly sourceRef?: string },
+    cwd?: string,
+  ): { readonly noteId: string; readonly status: 'pending'; readonly kb: string }
+  /** 待复核清单（按 KB 定位）。 */
+  listPendingNotes?(target: KbRef | undefined, cwd?: string): readonly MemoryNoteView[]
+  /** 审批合入：pending → approved（受控来源 + chunk + FTS，可被 local 检索）。 */
+  approveNote?(target: KbRef | undefined, noteId: string, cwd?: string, actor?: string): MemoryNoteView
+  /** 拒绝：pending → rejected（不落任何来源/chunk）。 */
+  rejectNote?(target: KbRef | undefined, noteId: string, reason: string | null, cwd?: string, actor?: string): MemoryNoteView
+  /** 单条笔记复核状态（审计/详情）。 */
+  getMemoryNote?(target: KbRef | undefined, noteId: string, cwd?: string): MemoryNoteView | null
 }
 
 export interface GraphRagService {

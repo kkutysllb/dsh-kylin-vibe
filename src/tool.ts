@@ -29,8 +29,10 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
   ABORTED: '已中止；索引进度已存档，可再次 graphrag_index 续跑。',
   LLM_TIMEOUT: '模型调用超时（该文件已跳过并标记失败）；索引会继续处理其余文件，稍后可单独重试。',
   CONTEXT_WINDOW: '文本块超出模型上下文窗口（已自动对半细分重试一次）；仍失败则该文件标记失败，索引继续。',
-SCHEMA_FUTURE: '图谱数据由更新版本的插件创建；请先升级插件。',
-INVALID_SCHEMA: '自定义 Schema 不合法：类型名需为小写蛇形、不与内置/彼此冲突、层级父类须存在且无环、总量受限。请修正后重试。',
+  SCHEMA_FUTURE: '图谱数据由更新版本的插件创建；请先升级插件。',
+  INVALID_SCHEMA: '自定义 Schema 不合法：类型名需为小写蛇形、不与内置/彼此冲突、层级父类须存在且无环、总量受限。请修正后重试。',
+  NOTE_NOT_FOUND: '记忆笔记不存在（可能已被删除或 id 有误）；先用面板/列表确认 noteId。',
+  NOTE_ALREADY_REVIEWED: '该记忆笔记已被复核过（合入或拒绝），不可重复操作；可在面板查看最终状态。',
 }
 
 const CALLER_CWD_MESSAGE = '无法定位调用者工作区（需要活跃会话）(the caller workspace is unresolvable)'
@@ -293,7 +295,60 @@ export function graphragToolDefs(services: ToolServices, config: ToolConfig = {}
     },
   }
 
-  return [queryDef, graphDef, statusDef, indexDef, forgetDef]
+  const rememberDef = {
+    name: 'graphrag_remember',
+    description: '受控写入（P2·记忆）：把任务中已验证的结论/事实写成一条笔记，落入指定知识库的待复核队列（pending），绝不直接进图谱或检索。需用户审批。用户在面板「待复核笔记」合入后，笔记成为受控来源（笔记 chunk），可被 graphrag_query 的 local 检索作为 path+lines 证据。参数：note（必填，结论正文）、title、tags、evidence（支撑该结论的依据描述）、sourceRef（来源引用如文件路径）。不要用它写未经证实的猜测；不要把用户消息原样整段塞入。',
+    parameters: {
+      type: 'object',
+      properties: {
+        kb: { type: 'string', description: '可选：知识库名；缺省按工作区自动匹配（多库时必须指定）' },
+        note: { type: 'string', description: '笔记正文（≤8000 字符）：一句到几句话的已验证结论' },
+        title: { type: 'string', description: '可选：笔记标题（≤120 字符）' },
+        tags: { type: 'array', items: { type: 'string' }, description: '可选：标签（≤16 个）' },
+        evidence: { type: 'string', description: '可选：支撑依据（引用了哪些证据/来源）' },
+        sourceRef: { type: 'string', description: '可选：来源引用（如 文件路径/文档名）' },
+      },
+      required: ['note'],
+    },
+    output: { schema: outputObject.schema, render: jsonRender },
+    execute: async (args: unknown, exec: unknown) => {
+      const caller = callerFrom(exec)
+      try {
+        const a = (args ?? {}) as Record<string, unknown>
+        const note = a['note']
+        if (typeof note !== 'string' || note.trim() === '') {
+          throw new ToolRejection('invalid', 'note 必须是非空字符串')
+        }
+        const provider = resolve()
+        if (typeof provider.rememberNote !== 'function') {
+          throw new GraphRagError('NO_PROVIDER', '当前 provider 不支持受控写入（graphrag_remember）')
+        }
+        const tags = Array.isArray(a['tags'])
+          ? a['tags'].filter((t): t is string => typeof t === 'string')
+          : undefined
+        const optional = (key: string): string | undefined =>
+          typeof a[key] === 'string' && (a[key] as string).trim() !== '' ? (a[key] as string).trim() : undefined
+        const written = provider.rememberNote(kbRefOf(a), {
+          note: note.trim().slice(0, 8000),
+          title: optional('title'),
+          tags,
+          evidence: optional('evidence'),
+          sourceRef: optional('sourceRef'),
+        }, caller.cwd)
+        return {
+          ok: true,
+          value: {
+            ...written,
+            note: '笔记已写入待复核队列（pending），尚未进入检索/图谱；用户在面板「待复核笔记」合入后即可被 graphrag_query local 检索。',
+          },
+        }
+      } catch (error) {
+        return toolEnvelope(error)
+      }
+    },
+  }
+
+  return [queryDef, graphDef, statusDef, indexDef, forgetDef, rememberDef]
 }
 
 function validateForgetTarget(raw: unknown): { kind: 'file'; path: string } | { kind: 'entity'; name: string } | { kind: 'graph' } {
@@ -307,7 +362,9 @@ function validateForgetTarget(raw: unknown): { kind: 'file'; path: string } | { 
 
 // ── 审批门（0204 §3；提取为纯函数便于单测）────────────────────────────────
 
-export const MUTATING_TOOLS: ReadonlySet<string> = new Set(['graphrag_index', 'graphrag_forget'])
+/** 变更工具名册：index（LLM 成本）/ forget（销毁）/ remember（受控写入，落待复核队列）。
+ * remember 的写入先入隔离队列，审批门语义与 index/forget 一致。 */
+export const MUTATING_TOOLS: ReadonlySet<string> = new Set(['graphrag_index', 'graphrag_forget', 'graphrag_remember'])
 
 export interface ApprovalAsk {
   readonly reason: string
@@ -333,6 +390,8 @@ export interface GateOptions {
 function noApprovalDenial(name: string): string {
   const panelPath = name === 'graphrag_index'
     ? '让用户在侧边栏「知识图谱」面板选中/新建知识库后点「索引」（该入口即用户授权，不经过本工具审批门）'
+    : name === 'graphrag_remember'
+      ? '让用户在侧边栏「知识图谱」面板「管理」页粘贴补充知识（该入口即用户授权，不经过本工具审批门）'
     : '让用户在侧边栏「知识图谱」面板执行对应删除（该入口即用户授权，不经过本工具审批门）'
   const preauth = name === 'graphrag_index'
     ? '在插件配置 graphrag-tools 行设 mutatingApproval: "allow" 预授权无人值守索引'
@@ -382,6 +441,20 @@ export function approvalDecision(
       displayReason: {
         en,
         zh: `即将执行图谱索引：分块→LLM 抽取→社区摘要（增量，仅处理变更）。${detail}继续？`,
+      },
+    }
+  }
+  if (exec.name === 'graphrag_remember') {
+    const a = (exec.arguments ?? {}) as Record<string, unknown>
+    const noteText = typeof a['note'] === 'string' ? a['note'].trim().slice(0, 80) : ''
+    const kbName = typeof a['kb'] === 'string' && a['kb'].trim() !== '' ? a['kb'].trim() : '默认知识库'
+    const en = `Write a memory note to the pending review queue of KB "${kbName}"${noteText === '' ? '' : `: ${noteText}`}. It stays out of the graph/retrieval until the user approves it in the panel.`
+    return {
+      kind: 'ask',
+      reason: `graphrag_remember: write memory note (pending review) to KB "${kbName}"${noteText === '' ? '' : ` — ${noteText}`}.`,
+      displayReason: {
+        en,
+        zh: `即将向知识库「${kbName}」写入一条记忆笔记（先入待复核队列，合入前不进检索/图谱）${noteText === '' ? '' : `：${noteText}`}。继续？`,
       },
     }
   }

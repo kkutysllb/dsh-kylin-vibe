@@ -420,6 +420,24 @@ export async function handleKbRpc(
         const id = string(body['id'], 'id', 120)
         return ok(provider.healthReport({ id }))
       }
+      case 'listPendingNotes': {
+        const id = string(body['id'], 'id', 120)
+        if (typeof provider.listPendingNotes !== 'function') return fail('INVALID', '当前 provider 不支持待复核笔记')
+        return ok(provider.listPendingNotes({ id }))
+      }
+      case 'approveNote': {
+        const id = string(body['id'], 'id', 120)
+        const noteId = string(body['noteId'], 'noteId', 80)
+        if (typeof provider.approveNote !== 'function') return fail('INVALID', '当前 provider 不支持待复核笔记')
+        return ok(provider.approveNote({ id }, noteId))
+      }
+      case 'rejectNote': {
+        const id = string(body['id'], 'id', 120)
+        const noteId = string(body['noteId'], 'noteId', 80)
+        const reason = optionalString(body['reason'], 'reason') ?? null
+        if (typeof provider.rejectNote !== 'function') return fail('INVALID', '当前 provider 不支持待复核笔记')
+        return ok(provider.rejectNote({ id }, noteId, reason))
+      }
       default:
         return fail('not-found', `unknown endpoint: ${endpoint}`)
     }

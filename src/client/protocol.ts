@@ -269,3 +269,19 @@ export interface KnowledgeSource {
   readonly error: string | null
   readonly stats: { readonly chunks: number; readonly entities: number; readonly relations: number }
 }
+
+/** 待复核笔记（P2 受控写入；RPC listPendingNotes/approveNote/rejectNote）。 */
+export interface PendingNoteView {
+  readonly id: string
+  readonly title: string
+  readonly note: string
+  readonly tags: readonly string[]
+  readonly evidence: string | null
+  readonly sourceRef: string | null
+  readonly status: 'pending' | 'approved' | 'rejected'
+  readonly createdAt: number
+  readonly reviewedAt: number | null
+  readonly reviewActor: string | null
+  readonly reviewReason: string | null
+  readonly sourcePath: string | null
+}

@@ -85,6 +85,7 @@ export type SourceState =
   | 'quarantined'
   | 'disabled'
   | 'deleted'
+  | 'note'
 
 export interface SourceRow {
   readonly id: number
@@ -566,6 +567,8 @@ export const ERROR_CODES = [
   'CONTEXT_WINDOW',
   'SCHEMA_FUTURE',
   'INVALID_SCHEMA',
+  'NOTE_NOT_FOUND',
+  'NOTE_ALREADY_REVIEWED',
 ] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]
 

@@ -14,6 +14,7 @@
  *   norm-name 归并留痕）与 `alias_audit`；meta.merge_rule_version 记录归并规则版本。
  */
 
+import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { chmodSync } from 'node:fs'
 
@@ -22,8 +23,9 @@ import type {
   IdentityEntity, IdentityOverview, KnowledgeGaps, MergeAuditEntry, MergeEntitiesResult,
   ForgetTarget, QuarantineEntry, QuarantineErrorCode, Relation, RelationType, SourceDerivedSummary, SourceRow, SourceState, SplitAutoMergeResult, UndoMergeResult,
 } from './types.ts'
-import { MERGE_RULE_VERSION, normName } from './types.ts'
+import { GraphRagError, MERGE_RULE_VERSION, normName } from './types.ts'
 import { escapeLike } from './lexical.ts'
+import { estimateTokens } from './chunker.ts'
 
 // ── 输入形状 ─────────────────────────────────────────────────────────────────
 
@@ -217,7 +219,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS chunk_fts USING fts5(text, path UNINDEXED, to
 CREATE VIRTUAL TABLE IF NOT EXISTS entity_fts USING fts5(name, tokenize='trigram');
 `
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 /** v0.3 schema 2：显式来源→衍生对象反查表（P1·来源 lineage / recovery anchors 基础）。 */
 const SCHEMA_V2 = `
@@ -256,6 +258,84 @@ CREATE TABLE IF NOT EXISTS alias_audit (
 );
 CREATE INDEX IF NOT EXISTS idx_alias_audit_at ON alias_audit(at DESC);
 `
+
+/** v0.3 schema 4（P2·受控写入）：记忆笔记待复核队列。pending 绝不进检索/图谱；
+ * 审批合入时才落 source(state='note') + chunk + FTS（受控来源，不参与抽取/归并）。 */
+const SCHEMA_V4 = `
+CREATE TABLE IF NOT EXISTS memory_note (
+  id            TEXT PRIMARY KEY,
+  title         TEXT NOT NULL,
+  note          TEXT NOT NULL,
+  tags_json     TEXT NOT NULL DEFAULT '[]',
+  evidence      TEXT,
+  source_ref    TEXT,
+  status        TEXT NOT NULL DEFAULT 'pending',
+  created_at    INTEGER NOT NULL,
+  reviewed_at   INTEGER,
+  review_actor  TEXT,
+  review_reason TEXT,
+  source_id     INTEGER REFERENCES source(id) ON DELETE SET NULL,
+  chunk_id      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_memory_note_status ON memory_note(status, created_at DESC);
+`
+
+/** 记忆笔记合入后的受控来源路径前缀：虚拟路径（磁盘上不存在），scanner diff
+ * 与索引恢复均按此前缀识别并跳过，保证增量索引永不回收笔记来源。 */
+export const MEMORY_NOTE_PATH_PREFIX = 'memory-note://'
+
+export interface MemoryNoteInput {
+  readonly id: string
+  readonly title: string
+  readonly note: string
+  readonly tags: readonly string[]
+  readonly evidence: string | null
+  readonly sourceRef: string | null
+  readonly createdAt: number
+}
+
+export interface MemoryNoteRow {
+  readonly id: string
+  readonly title: string
+  readonly note: string
+  readonly tags: readonly string[]
+  readonly evidence: string | null
+  readonly sourceRef: string | null
+  readonly status: 'pending' | 'approved' | 'rejected'
+  readonly createdAt: number
+  readonly reviewedAt: number | null
+  readonly reviewActor: string | null
+  readonly reviewReason: string | null
+  readonly sourceId: number | null
+  readonly chunkId: number | null
+}
+
+interface MemoryNoteRowRaw {
+  id: string; title: string; note: string; tags_json: string
+  evidence: string | null; source_ref: string | null; status: string
+  created_at: number | bigint; reviewed_at: number | bigint | null
+  review_actor: string | null; review_reason: string | null
+  source_id: number | bigint | null; chunk_id: number | bigint | null
+}
+
+function mapMemoryNote(r: MemoryNoteRowRaw): MemoryNoteRow {
+  let tags: readonly string[] = []
+  try { const parsed: unknown = JSON.parse(r.tags_json); if (Array.isArray(parsed)) tags = parsed.filter((t): t is string => typeof t === 'string') } catch { /* 损坏即空 */ }
+  return {
+    id: r.id, title: r.title, note: r.note, tags,
+    evidence: r.evidence, sourceRef: r.source_ref,
+    status: r.status as MemoryNoteRow['status'],
+    createdAt: Number(r.created_at), reviewedAt: r.reviewed_at === null ? null : Number(r.reviewed_at),
+    reviewActor: r.review_actor, reviewReason: r.review_reason,
+    sourceId: r.source_id === null ? null : Number(r.source_id),
+    chunkId: r.chunk_id === null ? null : Number(r.chunk_id),
+  }
+}
+
+/** 记忆笔记正文的 sha256（合入 source 的 content_hash 用；确定性与审计）。 */
+function noteContentHash(note: string): string {
+  return createHash('sha256').update(note, 'utf8').digest('hex')
+}
 
 // ── 实现 ─────────────────────────────────────────────────────────────────────
 
@@ -319,6 +399,7 @@ export class SqliteGraphStore {
     if (!auditCols.some(c => c.name === 'split_at')) {
       this.db.exec('ALTER TABLE entity_merge_audit ADD COLUMN split_at INTEGER')
     }
+    this.db.exec(SCHEMA_V4)
     this.db.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run('merge_rule_version', MERGE_RULE_VERSION)
     if (version < SCHEMA_VERSION) {
       this.db.exec('BEGIN IMMEDIATE')
@@ -1621,6 +1702,64 @@ export class SqliteGraphStore {
       componentsTop,
       recommendations,
     }
+  }
+
+  // ── 记忆笔记（P2·受控写入）：pending 不入图谱；approve 落受控来源+chunk+FTS ──
+
+  addMemoryNote(input: MemoryNoteInput): MemoryNoteRow {
+    this.db.prepare(
+      'INSERT INTO memory_note (id, title, note, tags_json, evidence, source_ref, status, created_at) VALUES (?, ?, ?, ?, ?, ?, \'pending\', ?)',
+    ).run(input.id, input.title, input.note, JSON.stringify(input.tags), input.evidence, input.sourceRef, BigInt(input.createdAt))
+    return this.getMemoryNote(input.id) as MemoryNoteRow
+  }
+
+  getMemoryNote(id: string): MemoryNoteRow | null {
+    const r = this.db.prepare('SELECT * FROM memory_note WHERE id = ?').get(id) as unknown as MemoryNoteRowRaw | undefined
+    return r === undefined ? null : mapMemoryNote(r)
+  }
+
+  listMemoryNotes(status?: MemoryNoteRow['status']): readonly MemoryNoteRow[] {
+    const rows = (status === undefined
+      ? this.db.prepare('SELECT * FROM memory_note ORDER BY created_at DESC').all()
+      : this.db.prepare('SELECT * FROM memory_note WHERE status = ? ORDER BY created_at DESC').all(status)) as unknown as MemoryNoteRowRaw[]
+    return rows.map(mapMemoryNote)
+  }
+
+  /** 状态机：pending → approved（合入受控来源）/ rejected。非 pending 一律
+   * NOTE_ALREADY_REVIEWED；幂等性由唯一 id 保证，绝不重复合入。 */
+  reviewMemoryNote(
+    id: string,
+    decision: 'approve' | 'reject',
+    opts: { readonly actor: string; readonly reason?: string | null } = { actor: 'user' },
+  ): MemoryNoteRow {
+    return this.tx(() => {
+      const row = this.getMemoryNote(id)
+      if (row === null) throw new GraphRagError('NOTE_NOT_FOUND', `记忆笔记不存在：${id}`)
+      if (row.status !== 'pending') throw new GraphRagError('NOTE_ALREADY_REVIEWED', `记忆笔记已复核（${row.status}），不可再次操作：${id}`)
+      const now = Date.now()
+      if (decision === 'reject') {
+        this.db.prepare('UPDATE memory_note SET status=\'rejected\', reviewed_at=?, review_actor=?, review_reason=? WHERE id=?')
+          .run(BigInt(now), opts.actor, opts.reason ?? null, id)
+        return this.getMemoryNote(id) as MemoryNoteRow
+      }
+      // 合入：受控来源（state='note'，终态——scanner diff 与索引恢复都跳过），
+      // 单 chunk 覆盖全文，FTS 可检索；绝不写 entity/relation/mention（不污染抽取）。
+      const path = MEMORY_NOTE_PATH_PREFIX + id
+      const res = this.db.prepare(
+        'INSERT INTO source (path, abs_path, content_hash, size_bytes, mtime_ms, state) VALUES (?, ?, ?, ?, ?, \'note\')',
+      ).run(path, path, noteContentHash(row.note), BigInt(Buffer.byteLength(row.note, 'utf8')), BigInt(now))
+      const sourceId = Number(res.lastInsertRowid)
+      const text = row.note
+      const lineCount = text.split('\n').length
+      const chunkRes = this.db.prepare(
+        'INSERT INTO chunk (source_id, ordinal, start_line, end_line, start_col, end_col, text, token_est) VALUES (?, 0, 1, ?, 0, 0, ?, ?)',
+      ).run(BigInt(sourceId), BigInt(lineCount), text, BigInt(estimateTokens(text)))
+      const chunkId = Number(chunkRes.lastInsertRowid)
+      this.db.prepare('INSERT INTO chunk_fts (rowid, text, path) VALUES (?, ?, ?)').run(chunkId, text, path)
+      this.db.prepare('UPDATE memory_note SET status=\'approved\', reviewed_at=?, review_actor=?, review_reason=NULL, source_id=?, chunk_id=? WHERE id=?')
+        .run(BigInt(now), opts.actor, BigInt(sourceId), BigInt(chunkId), id)
+      return this.getMemoryNote(id) as MemoryNoteRow
+    })
   }
 
   // ── 事务 ───────────────────────────────────────────────────────────────────
