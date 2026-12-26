@@ -1,6 +1,6 @@
 {
   "benchmark": "large-kb-retrieval-scaling-v1",
-  "generatedAt": "2026-12-26T05:32:52.823Z",
+  "generatedAt": "2026-12-26T05:50:13.130Z",
   "environment": {
     "node": "v24.24.0",
     "platform": "darwin",
@@ -16,7 +16,7 @@
     "corpus": "tests/eval/retrieval/corpus-real",
     "baseChunks": 113,
     "baseEntities": 29,
-    "basePrepMs": 23.2,
+    "basePrepMs": 22.9,
     "graph": "real-graph.json replicated with per-replica R<n> entity suffix"
   },
   "queries": [
@@ -80,16 +80,16 @@
       "relations": 1604,
       "mentions": 7497,
       "replicas": 9,
-      "dbBytes": 20869120,
-      "dbMB": 19.9,
-      "buildMs": 1692.7,
+      "dbBytes": 20918272,
+      "dbMB": 19.95,
+      "buildMs": 1728.5,
       "memory": {
-        "rssMB": 71.88,
-        "heapUsedMB": 8.4,
-        "externalMB": 2.75,
-        "arrayBuffersMB": 0.2,
-        "baselineRssMB": 43.94,
-        "deltaRssMB": 27.94,
+        "rssMB": 44.94,
+        "heapUsedMB": 8.49,
+        "externalMB": 2.69,
+        "arrayBuffersMB": 0.14,
+        "baselineRssMB": 31.38,
+        "deltaRssMB": 13.56,
         "deltaHeapUsedMB": 0.17
       },
       "arms": {
@@ -101,14 +101,14 @@
             "maxChunkNodesDefault": 5000
           },
           "latencyMs": {
-            "mean": 13.51,
-            "p50": 12.862,
-            "p95": 15.215
+            "mean": 14.137,
+            "p50": 13.34,
+            "p95": 16.324
           },
           "perQuery": [
             {
               "id": "RD01",
-              "ms": 15.215,
+              "ms": 16.324,
               "iterations": 15,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -116,7 +116,7 @@
             },
             {
               "id": "RD06",
-              "ms": 12.631,
+              "ms": 13.093,
               "iterations": 18,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -124,7 +124,7 @@
             },
             {
               "id": "RP02",
-              "ms": 13.586,
+              "ms": 14.277,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -132,7 +132,7 @@
             },
             {
               "id": "RP04",
-              "ms": 14.82,
+              "ms": 15.247,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -140,7 +140,7 @@
             },
             {
               "id": "RM02",
-              "ms": 12.862,
+              "ms": 13.34,
               "iterations": 16,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -148,7 +148,7 @@
             },
             {
               "id": "RM04",
-              "ms": 11.945,
+              "ms": 12.538,
               "iterations": 16,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -164,14 +164,14 @@
             "maxChunkNodesDefault": 5000
           },
           "latencyMs": {
-            "mean": 30.644,
-            "p50": 30.657,
-            "p95": 31.227
+            "mean": 31.247,
+            "p50": 30.703,
+            "p95": 33.612
           },
           "perQuery": [
             {
               "id": "RD01",
-              "ms": 30.996,
+              "ms": 31.273,
               "iterations": 20,
               "chunkNodes": 991,
               "chunkNodesSkipped": false,
@@ -179,7 +179,7 @@
             },
             {
               "id": "RD06",
-              "ms": 29.887,
+              "ms": 29.282,
               "iterations": 20,
               "chunkNodes": 991,
               "chunkNodesSkipped": false,
@@ -187,7 +187,7 @@
             },
             {
               "id": "RP02",
-              "ms": 30.934,
+              "ms": 30.322,
               "iterations": 20,
               "chunkNodes": 991,
               "chunkNodesSkipped": false,
@@ -195,7 +195,7 @@
             },
             {
               "id": "RP04",
-              "ms": 31.227,
+              "ms": 33.612,
               "iterations": 20,
               "chunkNodes": 991,
               "chunkNodesSkipped": false,
@@ -203,7 +203,7 @@
             },
             {
               "id": "RM02",
-              "ms": 30.657,
+              "ms": 32.289,
               "iterations": 20,
               "chunkNodes": 991,
               "chunkNodesSkipped": false,
@@ -211,7 +211,7 @@
             },
             {
               "id": "RM04",
-              "ms": 30.161,
+              "ms": 30.703,
               "iterations": 20,
               "chunkNodes": 991,
               "chunkNodesSkipped": false,
@@ -229,16 +229,16 @@
       "relations": 8060,
       "mentions": 37685,
       "replicas": 45,
-      "dbBytes": 95879168,
-      "dbMB": 91.44,
-      "buildMs": 9299.4,
+      "dbBytes": 96030720,
+      "dbMB": 91.58,
+      "buildMs": 9743.2,
       "memory": {
-        "rssMB": 278.17,
-        "heapUsedMB": 8.86,
-        "externalMB": 2.75,
-        "arrayBuffersMB": 0.2,
-        "baselineRssMB": 221.61,
-        "deltaRssMB": 56.56,
+        "rssMB": 275.13,
+        "heapUsedMB": 8.96,
+        "externalMB": 2.69,
+        "arrayBuffersMB": 0.14,
+        "baselineRssMB": 198.92,
+        "deltaRssMB": 76.22,
         "deltaHeapUsedMB": 0.01
       },
       "arms": {
@@ -250,14 +250,14 @@
             "maxChunkNodesDefault": 5000
           },
           "latencyMs": {
-            "mean": 36.709,
-            "p50": 35.449,
-            "p95": 39.864
+            "mean": 38.52,
+            "p50": 37.046,
+            "p95": 42.248
           },
           "perQuery": [
             {
               "id": "RD01",
-              "ms": 39.864,
+              "ms": 42.248,
               "iterations": 15,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -265,7 +265,7 @@
             },
             {
               "id": "RD06",
-              "ms": 34.127,
+              "ms": 36.58,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -273,7 +273,7 @@
             },
             {
               "id": "RP02",
-              "ms": 38.654,
+              "ms": 36.634,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -281,7 +281,7 @@
             },
             {
               "id": "RP04",
-              "ms": 38.991,
+              "ms": 40.767,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -289,7 +289,7 @@
             },
             {
               "id": "RM02",
-              "ms": 33.168,
+              "ms": 37.046,
               "iterations": 16,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -297,7 +297,7 @@
             },
             {
               "id": "RM04",
-              "ms": 35.449,
+              "ms": 37.843,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -313,14 +313,14 @@
             "maxChunkNodesDefault": 5000
           },
           "latencyMs": {
-            "mean": 132.001,
-            "p50": 132.232,
-            "p95": 135.165
+            "mean": 134.931,
+            "p50": 132.724,
+            "p95": 140.593
           },
           "perQuery": [
             {
               "id": "RD01",
-              "ms": 135.165,
+              "ms": 140.593,
               "iterations": 20,
               "chunkNodes": 4956,
               "chunkNodesSkipped": false,
@@ -328,22 +328,6 @@
             },
             {
               "id": "RD06",
-              "ms": 133.216,
-              "iterations": 20,
-              "chunkNodes": 4956,
-              "chunkNodesSkipped": false,
-              "chunksReturned": 5
-            },
-            {
-              "id": "RP02",
-              "ms": 129.438,
-              "iterations": 20,
-              "chunkNodes": 4956,
-              "chunkNodesSkipped": false,
-              "chunksReturned": 5
-            },
-            {
-              "id": "RP04",
               "ms": 132.232,
               "iterations": 20,
               "chunkNodes": 4956,
@@ -351,8 +335,24 @@
               "chunksReturned": 5
             },
             {
+              "id": "RP02",
+              "ms": 132.172,
+              "iterations": 20,
+              "chunkNodes": 4956,
+              "chunkNodesSkipped": false,
+              "chunksReturned": 5
+            },
+            {
+              "id": "RP04",
+              "ms": 132.724,
+              "iterations": 20,
+              "chunkNodes": 4956,
+              "chunkNodesSkipped": false,
+              "chunksReturned": 5
+            },
+            {
               "id": "RM02",
-              "ms": 133.114,
+              "ms": 134.973,
               "iterations": 20,
               "chunkNodes": 4956,
               "chunkNodesSkipped": false,
@@ -360,7 +360,7 @@
             },
             {
               "id": "RM04",
-              "ms": 128.843,
+              "ms": 136.894,
               "iterations": 20,
               "chunkNodes": 4956,
               "chunkNodesSkipped": false,
@@ -378,17 +378,17 @@
       "relations": 16054,
       "mentions": 75321,
       "replicas": 89,
-      "dbBytes": 190726144,
-      "dbMB": 181.89,
-      "buildMs": 20566.6,
+      "dbBytes": 190996480,
+      "dbMB": 182.15,
+      "buildMs": 20191.5,
       "memory": {
-        "rssMB": 403.84,
-        "heapUsedMB": 8.9,
-        "externalMB": 2.75,
-        "arrayBuffersMB": 0.2,
-        "baselineRssMB": 398.58,
-        "deltaRssMB": 5.27,
-        "deltaHeapUsedMB": 0
+        "rssMB": 409.65,
+        "heapUsedMB": 8.86,
+        "externalMB": 2.69,
+        "arrayBuffersMB": 0.14,
+        "baselineRssMB": 401.5,
+        "deltaRssMB": 8.16,
+        "deltaHeapUsedMB": -0.08
       },
       "arms": {
         "entity-only": {
@@ -399,14 +399,14 @@
             "maxChunkNodesDefault": 5000
           },
           "latencyMs": {
-            "mean": 63.841,
-            "p50": 60.643,
-            "p95": 75.807
+            "mean": 68.807,
+            "p50": 66.55,
+            "p95": 79.485
           },
           "perQuery": [
             {
               "id": "RD01",
-              "ms": 75.807,
+              "ms": 79.485,
               "iterations": 15,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -414,7 +414,7 @@
             },
             {
               "id": "RD06",
-              "ms": 64.529,
+              "ms": 66.55,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -422,7 +422,7 @@
             },
             {
               "id": "RP02",
-              "ms": 57.5,
+              "ms": 62.321,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -430,7 +430,7 @@
             },
             {
               "id": "RP04",
-              "ms": 66.742,
+              "ms": 69.357,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -438,7 +438,7 @@
             },
             {
               "id": "RM02",
-              "ms": 57.827,
+              "ms": 65.131,
               "iterations": 16,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -446,7 +446,7 @@
             },
             {
               "id": "RM04",
-              "ms": 60.643,
+              "ms": 69.997,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -462,14 +462,14 @@
             "maxChunkNodesDefault": 5000
           },
           "latencyMs": {
-            "mean": 65.815,
-            "p50": 62.501,
-            "p95": 77.369
+            "mean": 69.796,
+            "p50": 67.764,
+            "p95": 76.302
           },
           "perQuery": [
             {
               "id": "RD01",
-              "ms": 77.369,
+              "ms": 76.302,
               "iterations": 15,
               "chunkNodes": 0,
               "chunkNodesSkipped": true,
@@ -477,7 +477,7 @@
             },
             {
               "id": "RD06",
-              "ms": 64.123,
+              "ms": 67.764,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": true,
@@ -485,7 +485,7 @@
             },
             {
               "id": "RP02",
-              "ms": 62.501,
+              "ms": 65.168,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": true,
@@ -493,7 +493,7 @@
             },
             {
               "id": "RP04",
-              "ms": 66.683,
+              "ms": 71.75,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": true,
@@ -501,7 +501,7 @@
             },
             {
               "id": "RM02",
-              "ms": 62.403,
+              "ms": 66.857,
               "iterations": 16,
               "chunkNodes": 0,
               "chunkNodesSkipped": true,
@@ -509,7 +509,7 @@
             },
             {
               "id": "RM04",
-              "ms": 61.808,
+              "ms": 70.933,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": true,
@@ -527,16 +527,16 @@
       "relations": 32037,
       "mentions": 150614,
       "replicas": 177,
-      "dbBytes": 377065472,
-      "dbMB": 359.6,
-      "buildMs": 46640.3,
+      "dbBytes": 377888768,
+      "dbMB": 360.38,
+      "buildMs": 44091.8,
       "memory": {
-        "rssMB": 405.72,
-        "heapUsedMB": 7.77,
-        "externalMB": 2.75,
-        "arrayBuffersMB": 0.2,
-        "baselineRssMB": 403.62,
-        "deltaRssMB": 2.09,
+        "rssMB": 411.07,
+        "heapUsedMB": 7.93,
+        "externalMB": 2.68,
+        "arrayBuffersMB": 0.14,
+        "baselineRssMB": 409.73,
+        "deltaRssMB": 1.34,
         "deltaHeapUsedMB": 0.01
       },
       "arms": {
@@ -548,14 +548,14 @@
             "maxChunkNodesDefault": 5000
           },
           "latencyMs": {
-            "mean": 140.85,
-            "p50": 135.999,
-            "p95": 153.333
+            "mean": 149.203,
+            "p50": 145.7,
+            "p95": 163.543
           },
           "perQuery": [
             {
               "id": "RD01",
-              "ms": 148.007,
+              "ms": 157.131,
               "iterations": 15,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -563,7 +563,7 @@
             },
             {
               "id": "RD06",
-              "ms": 134.416,
+              "ms": 144.111,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -571,7 +571,7 @@
             },
             {
               "id": "RP02",
-              "ms": 128.971,
+              "ms": 137.08,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -579,7 +579,7 @@
             },
             {
               "id": "RP04",
-              "ms": 153.333,
+              "ms": 163.543,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -587,7 +587,7 @@
             },
             {
               "id": "RM02",
-              "ms": 144.377,
+              "ms": 145.7,
               "iterations": 16,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -595,7 +595,7 @@
             },
             {
               "id": "RM04",
-              "ms": 135.999,
+              "ms": 147.655,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": false,
@@ -611,14 +611,14 @@
             "maxChunkNodesDefault": 5000
           },
           "latencyMs": {
-            "mean": 141.991,
-            "p50": 137.871,
-            "p95": 159.173
+            "mean": 148.564,
+            "p50": 149.588,
+            "p95": 160.065
           },
           "perQuery": [
             {
               "id": "RD01",
-              "ms": 150.656,
+              "ms": 158.242,
               "iterations": 15,
               "chunkNodes": 0,
               "chunkNodesSkipped": true,
@@ -626,7 +626,7 @@
             },
             {
               "id": "RD06",
-              "ms": 139.429,
+              "ms": 138.331,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": true,
@@ -634,7 +634,7 @@
             },
             {
               "id": "RP02",
-              "ms": 128.992,
+              "ms": 133.087,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": true,
@@ -642,7 +642,7 @@
             },
             {
               "id": "RP04",
-              "ms": 159.173,
+              "ms": 160.065,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": true,
@@ -650,7 +650,7 @@
             },
             {
               "id": "RM02",
-              "ms": 137.871,
+              "ms": 149.588,
               "iterations": 16,
               "chunkNodes": 0,
               "chunkNodesSkipped": true,
@@ -658,7 +658,7 @@
             },
             {
               "id": "RM04",
-              "ms": 135.826,
+              "ms": 152.072,
               "iterations": 17,
               "chunkNodes": 0,
               "chunkNodesSkipped": true,

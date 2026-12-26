@@ -1,6 +1,6 @@
 {
   "benchmark": "chunk-node-ppr-and-triple-filter-v1",
-  "generatedAt": "2026-12-26T05:33:50.733Z",
+  "generatedAt": "2026-12-26T05:46:37.930Z",
   "environment": {
     "node": "v24.24.0",
     "platform": "darwin",
@@ -37,7 +37,7 @@
     "entities": 180,
     "relations": 130,
     "mentions": 280,
-    "buildMs": 52.93,
+    "buildMs": 53.32,
     "sha256": "0d15df92526d771e5765e2406edc62fba6500fc0c3f44925db6c34af79aa3d84"
   },
   "options": {
@@ -99,9 +99,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 0,
         "latencyMs": {
-          "mean": 1.9537,
-          "p50": 2.0698,
-          "p95": 2.2103
+          "mean": 2.0167,
+          "p50": 2.1257,
+          "p95": 2.3748
         }
       },
       "byFamily": {
@@ -119,9 +119,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 1.4806,
-            "p50": 1.4668,
-            "p95": 1.5812
+            "mean": 1.509,
+            "p50": 1.4969,
+            "p95": 1.5933
           }
         },
         "generic-relates-to": {
@@ -138,9 +138,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 2.1312,
-            "p50": 2.1502,
-            "p95": 2.1822
+            "mean": 2.2105,
+            "p50": 2.1613,
+            "p95": 2.4414
           }
         },
         "excluded-edge": {
@@ -157,9 +157,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 2.1566,
-            "p50": 2.1694,
-            "p95": 2.222
+            "mean": 2.1614,
+            "p50": 2.1648,
+            "p95": 2.2905
           }
         },
         "multi-hop-co-mention": {
@@ -176,9 +176,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 2.0464,
-            "p50": 2.044,
-            "p95": 2.1565
+            "mean": 2.1857,
+            "p50": 2.1443,
+            "p95": 2.4302
           }
         }
       }
@@ -203,9 +203,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 0,
         "latencyMs": {
-          "mean": 3.1652,
-          "p50": 3.1686,
-          "p95": 3.3314
+          "mean": 3.2556,
+          "p50": 3.257,
+          "p95": 3.4393
         }
       },
       "byFamily": {
@@ -223,9 +223,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 3.0653,
-            "p50": 3.0385,
-            "p95": 3.2122
+            "mean": 3.2065,
+            "p50": 3.1438,
+            "p95": 3.4393
           }
         },
         "generic-relates-to": {
@@ -242,9 +242,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 3.2117,
-            "p50": 3.1826,
-            "p95": 3.3405
+            "mean": 3.3008,
+            "p50": 3.31,
+            "p95": 3.5069
           }
         },
         "excluded-edge": {
@@ -261,9 +261,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 3.1971,
-            "p50": 3.1473,
-            "p95": 3.3392
+            "mean": 3.261,
+            "p50": 3.257,
+            "p95": 3.3401
           }
         },
         "multi-hop-co-mention": {
@@ -280,9 +280,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 3.1867,
-            "p50": 3.1848,
-            "p95": 3.2428
+            "mean": 3.2541,
+            "p50": 3.2596,
+            "p95": 3.2952
           }
         }
       }
@@ -307,9 +307,9 @@
         "meanRelationsFiltered": 30,
         "meanRelationsDownweighted": 30,
         "latencyMs": {
-          "mean": 1.916,
-          "p50": 2.0293,
-          "p95": 2.1549
+          "mean": 1.9723,
+          "p50": 2.0737,
+          "p95": 2.2422
         }
       },
       "byFamily": {
@@ -327,9 +327,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 1.4812,
-            "p50": 1.4599,
-            "p95": 1.6824
+            "mean": 1.5117,
+            "p50": 1.5031,
+            "p95": 1.6485
           }
         },
         "generic-relates-to": {
@@ -346,9 +346,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 2.0989,
-            "p50": 2.0907,
-            "p95": 2.2328
+            "mean": 2.1319,
+            "p50": 2.1156,
+            "p95": 2.2664
           }
         },
         "excluded-edge": {
@@ -365,9 +365,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 2.0671,
-            "p50": 2.0453,
-            "p95": 2.1549
+            "mean": 2.1569,
+            "p50": 2.1623,
+            "p95": 2.2553
           }
         },
         "multi-hop-co-mention": {
@@ -384,9 +384,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 2.0168,
-            "p50": 1.9974,
-            "p95": 2.0858
+            "mean": 2.0886,
+            "p50": 2.0737,
+            "p95": 2.1614
           }
         }
       }
@@ -411,9 +411,9 @@
         "meanRelationsFiltered": 30,
         "meanRelationsDownweighted": 30,
         "latencyMs": {
-          "mean": 3.169,
-          "p50": 3.1475,
-          "p95": 3.3347
+          "mean": 3.2311,
+          "p50": 3.208,
+          "p95": 3.3893
         }
       },
       "byFamily": {
@@ -431,9 +431,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 3.0771,
-            "p50": 3.037,
-            "p95": 3.2769
+            "mean": 3.1688,
+            "p50": 3.1377,
+            "p95": 3.3428
           }
         },
         "generic-relates-to": {
@@ -450,9 +450,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 3.2621,
-            "p50": 3.2289,
-            "p95": 3.5999
+            "mean": 3.2631,
+            "p50": 3.2526,
+            "p95": 3.3954
           }
         },
         "excluded-edge": {
@@ -469,9 +469,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 3.1772,
-            "p50": 3.1598,
-            "p95": 3.3158
+            "mean": 3.2478,
+            "p50": 3.2073,
+            "p95": 3.4055
           }
         },
         "multi-hop-co-mention": {
@@ -488,9 +488,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 3.1595,
-            "p50": 3.1226,
-            "p95": 3.3347
+            "mean": 3.2446,
+            "p50": 3.2153,
+            "p95": 3.3893
           }
         }
       }
@@ -515,9 +515,9 @@
         "meanRelationsFiltered": 30,
         "meanRelationsDownweighted": 30,
         "latencyMs": {
-          "mean": 3.3884,
-          "p50": 3.3698,
-          "p95": 3.5425
+          "mean": 3.4702,
+          "p50": 3.4363,
+          "p95": 3.6754
         }
       },
       "byFamily": {
@@ -535,9 +535,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 3.3106,
-            "p50": 3.2752,
-            "p95": 3.4298
+            "mean": 3.3852,
+            "p50": 3.3796,
+            "p95": 3.5296
           }
         },
         "generic-relates-to": {
@@ -554,9 +554,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 3.4587,
-            "p50": 3.4218,
-            "p95": 3.7324
+            "mean": 3.5639,
+            "p50": 3.5444,
+            "p95": 3.8557
           }
         },
         "excluded-edge": {
@@ -573,9 +573,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 3.3998,
-            "p50": 3.4184,
-            "p95": 3.4884
+            "mean": 3.4565,
+            "p50": 3.4511,
+            "p95": 3.6103
           }
         },
         "multi-hop-co-mention": {
@@ -592,9 +592,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 3.3845,
-            "p50": 3.3622,
-            "p95": 3.4653
+            "mean": 3.4753,
+            "p50": 3.4363,
+            "p95": 3.7328
           }
         }
       }

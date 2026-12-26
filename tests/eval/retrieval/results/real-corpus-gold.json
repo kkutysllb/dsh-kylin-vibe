@@ -1,6 +1,6 @@
 {
   "benchmark": "real-corpus-chunk-gold-v1",
-  "generatedAt": "2026-12-26T05:31:09.178Z",
+  "generatedAt": "2026-12-26T05:47:04.486Z",
   "environment": {
     "node": "v24.24.0",
     "platform": "darwin",
@@ -219,7 +219,7 @@
       "multi_chunk": 6,
       "negative": 6
     },
-    "buildMs": 149.6
+    "buildMs": 167.68
   },
   "gold": {
     "file": "tests/eval/retrieval/real-gold.json",
@@ -293,9 +293,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 0,
         "latencyMs": {
-          "mean": 6.9501,
-          "p50": 6.9217,
-          "p95": 7.8318
+          "mean": 7.0482,
+          "p50": 7.051,
+          "p95": 7.879
         }
       },
       "byBucket": {
@@ -314,9 +314,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 6.7906,
-            "p50": 6.8415,
-            "p95": 8.3239
+            "mean": 6.8867,
+            "p50": 6.9006,
+            "p95": 8.3886
           }
         },
         "paraphrase": {
@@ -334,9 +334,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 7.1786,
-            "p50": 6.9678,
-            "p95": 7.8169
+            "mean": 7.3914,
+            "p50": 7.1746,
+            "p95": 7.8739
           }
         },
         "multi_chunk": {
@@ -354,9 +354,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 6.9111,
-            "p50": 6.7806,
-            "p95": 7.8318
+            "mean": 6.8598,
+            "p50": 6.7521,
+            "p95": 7.7421
           }
         }
       },
@@ -368,9 +368,9 @@
         "meanReturnedChunks": 3.333
       },
       "allQueriesLatencyMs": {
-        "mean": 6.434,
-        "p50": 6.8415,
-        "p95": 7.8318
+        "mean": 6.5297,
+        "p50": 6.9082,
+        "p95": 7.879
       }
     },
     "chunk-only": {
@@ -394,9 +394,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 0,
         "latencyMs": {
-          "mean": 8.3278,
-          "p50": 8.2331,
-          "p95": 9.3582
+          "mean": 8.4384,
+          "p50": 8.4635,
+          "p95": 9.511
         }
       },
       "byBucket": {
@@ -415,9 +415,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 8.1615,
-            "p50": 8.1584,
-            "p95": 9.6911
+            "mean": 8.2489,
+            "p50": 8.1098,
+            "p95": 9.6874
           }
         },
         "paraphrase": {
@@ -435,9 +435,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 8.6071,
-            "p50": 8.4581,
-            "p95": 9.3582
+            "mean": 8.7838,
+            "p50": 8.637,
+            "p95": 9.511
           }
         },
         "multi_chunk": {
@@ -455,9 +455,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 8.2325,
-            "p50": 8.2283,
-            "p95": 8.9431
+            "mean": 8.2936,
+            "p50": 8.3153,
+            "p95": 9.0555
           }
         }
       },
@@ -469,9 +469,9 @@
         "meanReturnedChunks": 3.333
       },
       "allQueriesLatencyMs": {
-        "mean": 7.7008,
-        "p50": 8.1678,
-        "p95": 9.3582
+        "mean": 7.815,
+        "p50": 8.3671,
+        "p95": 9.511
       }
     },
     "triple-only": {
@@ -495,9 +495,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 157,
         "latencyMs": {
-          "mean": 6.9366,
-          "p50": 6.9025,
-          "p95": 7.8545
+          "mean": 7.0408,
+          "p50": 7.1257,
+          "p95": 8.081
         }
       },
       "byBucket": {
@@ -516,9 +516,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 6.7801,
-            "p50": 6.6917,
-            "p95": 8.3768
+            "mean": 6.8514,
+            "p50": 6.822,
+            "p95": 8.1714
           }
         },
         "paraphrase": {
@@ -536,9 +536,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 7.2384,
-            "p50": 7.0698,
-            "p95": 7.8545
+            "mean": 7.4334,
+            "p50": 7.2494,
+            "p95": 7.9746
           }
         },
         "multi_chunk": {
@@ -556,9 +556,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 6.7949,
-            "p50": 6.7647,
-            "p95": 7.622
+            "mean": 6.833,
+            "p50": 6.8668,
+            "p95": 7.4786
           }
         }
       },
@@ -570,9 +570,9 @@
         "meanReturnedChunks": 3.333
       },
       "allQueriesLatencyMs": {
-        "mean": 6.405,
-        "p50": 6.7946,
-        "p95": 7.8545
+        "mean": 6.5372,
+        "p50": 6.9032,
+        "p95": 8.081
       }
     },
     "full-append": {
@@ -596,9 +596,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 157,
         "latencyMs": {
-          "mean": 8.4156,
-          "p50": 8.347,
-          "p95": 9.3381
+          "mean": 8.5181,
+          "p50": 8.5168,
+          "p95": 9.3376
         }
       },
       "byBucket": {
@@ -617,9 +617,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 8.2118,
-            "p50": 8.2146,
-            "p95": 10.0918
+            "mean": 8.3888,
+            "p50": 8.3917,
+            "p95": 10.1621
           }
         },
         "paraphrase": {
@@ -637,9 +637,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 8.6439,
-            "p50": 8.5048,
-            "p95": 9.3381
+            "mean": 8.8184,
+            "p50": 8.7072,
+            "p95": 9.3226
           }
         },
         "multi_chunk": {
@@ -657,9 +657,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 8.4508,
-            "p50": 8.4023,
-            "p95": 9.1013
+            "mean": 8.3331,
+            "p50": 8.2855,
+            "p95": 9.0897
           }
         }
       },
@@ -671,9 +671,9 @@
         "meanReturnedChunks": 3.333
       },
       "allQueriesLatencyMs": {
-        "mean": 7.7985,
-        "p50": 8.2582,
-        "p95": 9.3381
+        "mean": 7.912,
+        "p50": 8.4058,
+        "p95": 9.3376
       }
     },
     "full": {
@@ -697,9 +697,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 157,
         "latencyMs": {
-          "mean": 9.3812,
-          "p50": 9.4103,
-          "p95": 10.3254
+          "mean": 9.4518,
+          "p50": 9.3715,
+          "p95": 10.3819
         }
       },
       "byBucket": {
@@ -718,9 +718,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 9.3115,
-            "p50": 8.9795,
-            "p95": 10.6095
+            "mean": 9.289,
+            "p50": 9.2035,
+            "p95": 10.8198
           }
         },
         "paraphrase": {
@@ -738,9 +738,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 9.5846,
-            "p50": 9.4588,
-            "p95": 10.3254
+            "mean": 9.7325,
+            "p50": 9.6239,
+            "p95": 10.1597
           }
         },
         "multi_chunk": {
@@ -758,9 +758,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 9.2261,
-            "p50": 9.2554,
-            "p95": 10.1455
+            "mean": 9.349,
+            "p50": 9.1773,
+            "p95": 10.1473
           }
         }
       },
@@ -772,9 +772,9 @@
         "meanReturnedChunks": 3.333
       },
       "allQueriesLatencyMs": {
-        "mean": 8.6843,
-        "p50": 9.1669,
-        "p95": 10.3254
+        "mean": 8.7744,
+        "p50": 9.3177,
+        "p95": 10.3819
       }
     }
   },

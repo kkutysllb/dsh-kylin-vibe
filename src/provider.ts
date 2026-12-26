@@ -135,7 +135,7 @@ export function clampConfig(raw: ProviderConfigInput, env: NodeJS.ProcessEnv = p
 }
 
 /** v0.2：索引器语义版本（prompt/分块/归并/确定性抽取任一变化时递增，status 可见）。 */
-export const INDEXER_VERSION = 'graphrag-indexer-v0.2'
+export const INDEXER_VERSION = 'graphrag-indexer-v0.3'
 
 function clampNum(v: unknown, min: number, max: number, dflt: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : dflt
