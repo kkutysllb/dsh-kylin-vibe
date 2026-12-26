@@ -400,6 +400,10 @@ export class SqliteGraphStore {
       this.db.exec('ALTER TABLE entity_merge_audit ADD COLUMN split_at INTEGER')
     }
     this.db.exec(SCHEMA_V4)
+    // 0320 增量社区重算：community.stable_key 幂等加列（不升 SCHEMA_VERSION，
+    // 与 bitemporal 的 v4 升级互不阻塞；旧库直接打开即迁移，见 docs/03-plan/0320）。
+    const commCols = this.db.prepare('PRAGMA table_info(community)').all() as Array<{ name: string }>
+    if (!commCols.some(c => c.name === 'stable_key')) this.db.exec('ALTER TABLE community ADD COLUMN stable_key TEXT')
     this.db.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run('merge_rule_version', MERGE_RULE_VERSION)
     if (version < SCHEMA_VERSION) {
       this.db.exec('BEGIN IMMEDIATE')
@@ -964,6 +968,7 @@ export class SqliteGraphStore {
       const src = this.getEntityById(sourceId)
       const tgt = this.getEntityById(targetId)
       if (!src || !tgt) throw new Error('ENTITY_NOT_FOUND: 要合并的实体不存在')
+      this.markCommunitiesDirty() // 0320：合并改动图结构，置位兜底重算
       const at = Date.now()
       const snapshot = this.captureMergeSnapshotTx(sourceId, targetId)
       this.db.prepare('UPDATE mention SET entity_id = ? WHERE entity_id = ?').run(BigInt(targetId), BigInt(sourceId))
@@ -1064,6 +1069,7 @@ export class SqliteGraphStore {
       for (const e of snap.entities) this.rebuildEntityFtsTx(e.id)
       this.recomputeDegreesTx()
       this.pruneSourceDerivedTx()
+      this.markCommunitiesDirty() // 0320：撤销合并改动图结构，置位兜底重算
       this.db.prepare('UPDATE entity_merge_audit SET undone_at = ? WHERE id = ?').run(BigInt(Date.now()), BigInt(auditId))
       const audit = this.listMergeAudit(200).find(a => a.id === auditId) as MergeAuditEntry
       const restored: IdentityEntity[] = []
@@ -1184,6 +1190,7 @@ export class SqliteGraphStore {
       id: Number(r.id as number | bigint), level: Number(r.level as number | bigint),
       label: Number(r.label as number | bigint), fingerprint: r.fingerprint as string,
       memberCount: Number(r.member_count as number | bigint),
+      stableKey: (r.stable_key as string | null | undefined) ?? null,
     }
   }
 
@@ -1299,10 +1306,68 @@ export class SqliteGraphStore {
 
   // ── 社区（读/写；重算随 lpa.ts 于 W4 提供）───────────────────────────────
 
-  putCommunity(c: Omit<Community, 'id'>): number {
-    const res = this.db.prepare('INSERT INTO community (level, label, fingerprint, member_count) VALUES (?, ?, ?, ?)')
-      .run(BigInt(c.level), BigInt(c.label), c.fingerprint, BigInt(c.memberCount))
+  putCommunity(c: Omit<Community, 'id'> & { readonly stableKey?: string | null }): number {
+    const res = this.db.prepare('INSERT INTO community (level, label, fingerprint, member_count, stable_key) VALUES (?, ?, ?, ?, ?)')
+      .run(BigInt(c.level), BigInt(c.label), c.fingerprint, BigInt(c.memberCount), c.stableKey ?? null)
     return Number(res.lastInsertRowid)
+  }
+
+  /** 0320 增量重算：原位更新社区元数据（id 复用时保持 community_summary 外键不断）。 */
+  updateCommunity(id: number, patch: { readonly label: number; readonly fingerprint: string; readonly memberCount: number; readonly stableKey?: string | null }): void {
+    this.db.prepare('UPDATE community SET label = ?, fingerprint = ?, member_count = ?, stable_key = ? WHERE id = ?')
+      .run(BigInt(patch.label), patch.fingerprint, BigInt(patch.memberCount), patch.stableKey ?? null, BigInt(id))
+  }
+
+  /** 0320：删除指定社区（残余成员 community_id 置空，摘要显式清理）。空入参安全。 */
+  deleteCommunities(ids: readonly number[]): void {
+    if (ids.length === 0) return
+    const ph = ids.map(() => '?').join(',')
+    const bip = ids.map(id => BigInt(id))
+    this.tx(() => {
+      this.db.prepare(`UPDATE entity SET community_id = NULL WHERE community_id IN (${ph})`).run(...bip)
+      this.db.prepare(`DELETE FROM community_summary WHERE community_id IN (${ph})`).run(...bip)
+      this.db.prepare(`DELETE FROM community WHERE id IN (${ph})`).run(...bip)
+    })
+  }
+
+  /** 0320：清理无成员的空社区（含其摘要）。返回删除数。 */
+  pruneEmptyCommunities(): number {
+    const rows = this.db.prepare(
+      'SELECT c.id FROM community c WHERE NOT EXISTS (SELECT 1 FROM entity e WHERE e.community_id = c.id)',
+    ).all() as unknown as Array<{ id: number | bigint }>
+    const ids = rows.map(r => Number(r.id))
+    this.deleteCommunities(ids)
+    return ids.length
+  }
+
+  /** 0320：全量 实体→社区 归属（增量匹配的旧成员集来源）。 */
+  entityCommunityPairs(): readonly { readonly entityId: number; readonly communityId: number }[] {
+    const rows = this.db.prepare('SELECT id, community_id FROM entity WHERE community_id IS NOT NULL')
+      .all() as unknown as Array<{ id: number | bigint; community_id: number | bigint }>
+    return rows.map(r => ({ entityId: Number(r.id), communityId: Number(r.community_id) }))
+  }
+
+  /** 0320：本批脏源文件（新增/变更/续跑）涉及的实体 id——mention 命中 + 关系证据端点。 */
+  entityIdsOfSourcePaths(paths: readonly string[]): number[] {
+    const clean = paths.filter(p => typeof p === 'string' && p !== '')
+    if (clean.length === 0) return []
+    const ph = clean.map(() => '?').join(',')
+    const rows = this.db.prepare(
+      `SELECT DISTINCT entity_id AS id FROM mention WHERE chunk_id IN (SELECT id FROM chunk WHERE source_id IN (SELECT id FROM source WHERE path IN (${ph})))
+       UNION
+       SELECT r.src_id AS id FROM relation r WHERE r.id IN (
+         SELECT e.relation_id FROM relation_evidence e JOIN chunk c ON c.id = e.chunk_id WHERE c.source_id IN (SELECT id FROM source WHERE path IN (${ph})))
+       UNION
+       SELECT r.dst_id AS id FROM relation r WHERE r.id IN (
+         SELECT e.relation_id FROM relation_evidence e JOIN chunk c ON c.id = e.chunk_id WHERE c.source_id IN (SELECT id FROM source WHERE path IN (${ph})))`,
+    ).all(...clean) as unknown as Array<{ id: number | bigint }>
+    return rows.map(r => Number(r.id))
+  }
+
+  /** 0320：图结构被 ingest 之外的操作（forget/合并/人工更正）改动后置位；
+   * 下一次 ingest 读到即走全量+稳定身份重算兜底，用后清零。 */
+  markCommunitiesDirty(): void {
+    this.setMeta('community_dirty_all', '1')
   }
 
   clearCommunities(): void {
@@ -1323,6 +1388,7 @@ export class SqliteGraphStore {
       id: Number(r.id as number | bigint), level: Number(r.level as number | bigint),
       label: Number(r.label as number | bigint), fingerprint: r.fingerprint as string,
       memberCount: Number(r.member_count as number | bigint),
+      stableKey: (r.stable_key as string | null | undefined) ?? null,
     }))
   }
 
@@ -1486,6 +1552,8 @@ export class SqliteGraphStore {
 
   private forgetTx(target: ForgetTarget, opts: ForgetOptions): ForgetReport {
       this.invalidateOpenMergeSnapshotsTx()
+      // 0320：graph 结构在 ingest 之外被改动 → 置位，下次 ingest 走全量+稳定身份兜底重算
+      this.markCommunitiesDirty()
       if (target.kind === 'graph') {
         const before = this.counts()
         this.db.exec(`DELETE FROM source_derived; DELETE FROM mention; DELETE FROM relation_evidence; DELETE FROM relation; DELETE FROM entity_alias;
@@ -1575,6 +1643,7 @@ export class SqliteGraphStore {
     if (!changed) return { changed: false }
     this.db.prepare('UPDATE relation SET src_id = ?, dst_id = ?, type = ?, confidence = 1 WHERE id = ?')
       .run(BigInt(srcId), BigInt(dstId), newType, BigInt(id))
+    this.markCommunitiesDirty() // 0320：人工更正改动图结构，置位兜底重算
     // 更正可能引入/迁移端点：全量重算度数（cleanupOrphanEntities 同式）。
     this.db.exec(`UPDATE entity SET degree = (SELECT COUNT(*) FROM relation r WHERE r.src_id = entity.id OR r.dst_id = entity.id)`)
     return { changed: true }

@@ -54,7 +54,7 @@ export interface ProviderConfigInput {
   readonly dataDir?: string
   readonly model?: { readonly provider?: unknown; readonly model?: unknown; readonly maxTokens?: number } | null
   readonly extract?: { readonly minConfidence?: number; readonly repairRetries?: number }
-  readonly community?: { readonly recomputeThreshold?: number }
+  readonly community?: { readonly recomputeThreshold?: number; readonly incremental?: unknown }
   readonly chunk?: ChunkOptions
   readonly retry?: { readonly rateLimitRetries?: number; readonly baseDelayMs?: number }
   /** v0.2：代码文件抽取策略（llm|hybrid|deterministic，缺省 hybrid）。 */
@@ -76,7 +76,7 @@ export interface ProviderConfig {
   readonly dataDir: string
   readonly model: { readonly provider: string; readonly model: string; readonly maxTokens?: number } | null
   readonly extract: { readonly minConfidence: number; readonly repairRetries: number }
-  readonly community: { readonly recomputeThreshold: number }
+  readonly community: { readonly recomputeThreshold: number; readonly incremental: boolean }
   readonly chunk?: ChunkOptions
   readonly retry: { readonly rateLimitRetries: number; readonly baseDelayMs: number }
   readonly codeExtract: CodeExtractMode
@@ -113,7 +113,11 @@ export function clampConfig(raw: ProviderConfigInput, env: NodeJS.ProcessEnv = p
       minConfidence: clampNum(raw.extract?.minConfidence, 0.1, 1, 0.6),
       repairRetries: Math.trunc(clampNum(raw.extract?.repairRetries, 0, 2, 1)),
     },
-    community: { recomputeThreshold: clampNum(raw.community?.recomputeThreshold, 0, 1, 0.05) },
+    community: {
+      recomputeThreshold: clampNum(raw.community?.recomputeThreshold, 0, 1, 0.05),
+      // 0320：社区增量重算开关（缺省 true；显式 false 退回全量 LPA 旧语义）
+      incremental: typeof raw.community?.incremental === 'boolean' ? raw.community.incremental : true,
+    },
     chunk: raw.chunk,
     retry: {
       rateLimitRetries: Math.trunc(clampNum(raw.retry?.rateLimitRetries, 0, 5, 3)),

@@ -122,6 +122,8 @@ export interface Community {
   /** 成员规范名集合的排序 hash——摘要缓存失效判断（0203 §1.7）。 */
   readonly fingerprint: string
   readonly memberCount: number
+  /** 稳定身份键：成员规范名排序 hash（0320 增量重算；旧库幂等加列，缺失为 null）。 */
+  readonly stableKey?: string | null
 }
 
 export interface CommunitySummary {
@@ -407,6 +409,10 @@ export interface IndexReport {
     readonly relationsAdded: number
     readonly communitiesRebuilt: number
     readonly summariesRecomputed: number
+    /** 0320：本轮社区重算方式（skipped=未触发 / incremental=受影响分量 / full=全量新 id / full-preserved=全量+稳定身份匹配）。 */
+    readonly communitiesMode?: 'skipped' | 'incremental' | 'full' | 'full-preserved'
+    /** 0320：通过稳定身份匹配复用旧 community id 的社区数。 */
+    readonly communitiesReused?: number
   }
   readonly cost: { readonly llmCalls: number; readonly tokensIn: number; readonly tokensOut: number }
   readonly quarantined: number

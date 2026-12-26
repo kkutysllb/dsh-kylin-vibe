@@ -75,7 +75,16 @@ export interface IndexStatus {
 
 export interface IndexReport {
   readonly files: { readonly new: number; readonly changed: number; readonly deleted: number; readonly skipped: number }
-  readonly graphDelta: { readonly entitiesAdded: number; readonly relationsAdded: number; readonly communitiesRebuilt: number; readonly summariesRecomputed: number }
+  readonly graphDelta: {
+    readonly entitiesAdded: number
+    readonly relationsAdded: number
+    readonly communitiesRebuilt: number
+    readonly summariesRecomputed: number
+    /** 0320：本轮社区重算方式（skipped/incremental/full/full-preserved）。 */
+    readonly communitiesMode?: 'skipped' | 'incremental' | 'full' | 'full-preserved'
+    /** 0320：通过稳定身份匹配复用旧 community id 的社区数。 */
+    readonly communitiesReused?: number
+  }
   readonly cost: { readonly llmCalls: number; readonly tokensIn: number; readonly tokensOut: number }
   readonly quarantined: number
   readonly aborted: boolean

@@ -15,6 +15,7 @@ import { computeMentions, extractChunk, extractImage, type LlmCompleter, type Vi
 import { normName, type ExtractedItem } from './types.ts'
 import type { ExtractionDelta, SqliteGraphStore } from './graphstore.ts'
 import { recomputeCommunities } from './lpa.ts'
+import { recomputeCommunitiesIncremental } from './community-inc.ts'
 import { diffAgainstIndex, scanRoots } from './scanner.ts'
 import type { IndexReport } from './types.ts'
 
@@ -36,7 +37,7 @@ export interface IngestConfig {
   readonly excludes?: readonly string[]
   readonly chunk?: ChunkOptions
   readonly extract?: { readonly minConfidence?: number; readonly repairRetries?: number }
-  readonly community?: { readonly recomputeThreshold?: number }
+  readonly community?: { readonly recomputeThreshold?: number; /** 0320：社区增量重算（缺省 true）。false 时保留旧的全量 LPA 语义。 */ readonly incremental?: boolean }
   /** v0.2 代码文件抽取策略：hybrid（默认）= 确定性结构边 + LLM；deterministic = 只跑确定性（零 LLM）；llm = 旧行为。 */
   readonly codeExtract?: CodeExtractMode
   /** P1：KB 自定义 schema（注入抽取提示词 + 扩大解析接受集；缺省 = 纯内置）。 */
@@ -411,13 +412,41 @@ export async function runIngest(
   let communitiesRebuilt = 0
   let summariesRecomputed = 0
   const threshold = cfg.community?.recomputeThreshold ?? 0.05
+  const incremental = cfg.community?.incremental !== false
+  // 0320：ingest 之外的图改动（forget/合并/人工更正）置位 → 全量+稳定身份兜底
+  const dirtyAllFlag = store.meta('community_dirty_all') === '1'
   // edgeDelta 推导：删除侧变化量 = before − (before − removed) = removed；
   // 新增侧 = after − (before − removed)；总变化 = 新增 + 删除 = after − before + 2×removedEdges
   const edgeDelta = afterFiles.relations - before.relations + 2 * removedEdges
-  if (!aborted && afterFiles.relations > 0 && edgeDelta / Math.max(afterFiles.relations, 1) >= threshold) {
+  // 0320：增量模式下有脏实体即触发（成本低）；全量模式保持旧阈值门
+  const dirtyEntityIds = incremental && !dirtyAllFlag
+    ? store.entityIdsOfSourcePaths([...dirtyPaths, ...diff.removed])
+    : []
+  const shouldRecompute = !aborted && afterFiles.relations > 0 && (
+    incremental
+      ? (edgeDelta > 0 || dirtyEntityIds.length > 0 || dirtyAllFlag)
+      : edgeDelta / Math.max(afterFiles.relations, 1) >= threshold
+  )
+  let communitiesMode: 'skipped' | 'incremental' | 'full' | 'full-preserved' = 'skipped'
+  let communitiesReused = 0
+  if (shouldRecompute) {
     onProgress?.({ phase: 'communities', filesDone: dirty.length, filesTotal: dirty.length, quarantined })
-    const res = recomputeCommunities(store)
-    communitiesRebuilt = res.communities
+    if (dirtyAllFlag) {
+      store.setMeta('community_dirty_all', '0')
+    }
+    if (incremental) {
+      const res = recomputeCommunitiesIncremental(store, {
+        dirtyEntityIds,
+        force: dirtyAllFlag ? 'full' : 'auto',
+      })
+      communitiesRebuilt = res.communities
+      communitiesMode = res.mode
+      communitiesReused = res.reusedIds
+    } else {
+      const res = recomputeCommunities(store)
+      communitiesRebuilt = res.communities
+      communitiesMode = 'full'
+    }
 
     // ── 阶段 G：指纹漂移的社区重算摘要 ──
     onProgress?.({ phase: 'summarizing', filesDone: dirty.length, filesTotal: dirty.length, quarantined })
@@ -453,6 +482,8 @@ export async function runIngest(
       relationsAdded: final.relations - before.relations,
       communitiesRebuilt,
       summariesRecomputed,
+      communitiesMode,
+      communitiesReused,
     },
     cost,
     quarantined,
