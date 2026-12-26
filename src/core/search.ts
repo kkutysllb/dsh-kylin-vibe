@@ -14,9 +14,25 @@ import { runPpr, type PprEdge } from './ppr.ts'
 import {
   GraphRagError,
   normName,
+  parseAsOf,
   type Entity, type EvidenceChunk, type EvidenceCommunity, type EvidenceEntity, type EvidencePack,
-  type EvidenceRelation, type QueryMode, type Subgraph, type SubgraphEdge, type SubgraphNode,
+  type EvidenceRelation, type QueryMode, type Relation, type Subgraph, type SubgraphEdge, type SubgraphNode,
 } from './types.ts'
+
+/** asOf 选项（schema v4）：epoch ms 或 ISO 字符串；undefined = 只看当前有效版本。 */
+export type AsOfInput = string | number
+
+/** 统一解析 + 规范化 asOf：返回 [epochMs, ISO 字符串]；非法值抛 INVALID。 */
+export function resolveAsOf(asOf: AsOfInput | undefined): { readonly ms: number; readonly iso: string } | null {
+  if (asOf === undefined) return null
+  const ms = parseAsOf(asOf)
+  return { ms, iso: new Date(ms).toISOString() }
+}
+
+/** Relation → 证据/子图边的有效期字段（asOf 时附带；其余场景省略保持兼容）。 */
+function validityOf(rel: Relation): Pick<EvidenceRelation, 'validFrom' | 'validTo' | 'supersededBy'> {
+  return { validFrom: rel.validFrom, validTo: rel.validTo, supersededBy: rel.supersededBy }
+}
 
 // ── local ────────────────────────────────────────────────────────────────────
 
@@ -29,6 +45,8 @@ export interface LocalOptions {
   /** chunk 证据排序：rrf=词法 FTS 与 chunk PPR 做倒数秩融合（默认）；append=FTS 在前、PPR 补后（旧行为/消融）。 */
   readonly chunkFusion?: 'rrf' | 'append'
   readonly ppr?: { damping?: number; iterations?: number; tolerance?: number; chunkNodes?: boolean; tripleWeights?: boolean; maxChunkNodes?: number }
+  /** schema v4 bi-temporal：按此时间点取当时有效的关系版本（epoch ms / ISO）；缺省只看当前。 */
+  readonly asOf?: AsOfInput
 }
 
 /** 低信息量三元组降权/过滤（P1 HippoRAG 2 启发）：
@@ -49,6 +67,8 @@ export function searchLocal(store: SqliteGraphStore, question: string, opts: Loc
   const chunkPerEntity = opts.chunkPerEntity ?? 2
   const maxTokens = opts.maxTokens ?? 6000
 
+  const asOf = resolveAsOf(opts.asOf)
+  const relReadOpts = asOf === null ? undefined : { asOf: asOf.ms }
   const terms = extractTerms(question)
   const shorts = shortCjkTerms(question)
   // 种子两路（0203 §2.1）：实体 FTS 直接命中 + chunk FTS 命中后反查 mention
@@ -65,7 +85,7 @@ export function searchLocal(store: SqliteGraphStore, question: string, opts: Loc
   }
 
   const entities = store.allEntities()
-  const relations = store.allRelations()
+  const relations = store.allRelations(relReadOpts)
   // 种子权重：实体 FTS 直击按 bm25 排名（seedLimit..1）；chunk 反查按**文档秩
   // 加权和**（rank r 的命中块贡献 1/r，伪相关反馈的秩加权惯例）——原始出现
   // 次数会被「枢纽实体高频出现于任意命中块」与 sitemap 类枚举页污染（对账
@@ -154,10 +174,11 @@ export function searchLocal(store: SqliteGraphStore, question: string, opts: Loc
     name: e.name, type: e.type, description: e.description,
     community: e.communityId === null ? null : store.communityOf(e.communityId)?.fingerprint ?? null,
   }))
-  const edges = store.relationsAmong(topIds, 40)
+  const edges = store.relationsAmong(topIds, 40, relReadOpts)
   const evidRelations: EvidenceRelation[] = edges.map(e => ({
     s: e.srcName, r: e.relation.type, o: e.dstName, w: e.relation.weight,
     evidence: [refFor(store, e.relation.srcId)],
+    ...(asOf === null ? {} : validityOf(e.relation)),
   }))
 
   // 原文证据层（一级）：FTS 直击（bm25 分）与 PPR chunk 分融合；总量受 chunkLimit 钳制
@@ -270,6 +291,7 @@ export function searchLocal(store: SqliteGraphStore, question: string, opts: Loc
       mode: 'local', seedHits: seedHitTotal, pprIterations: iterations, llmCalls: 0, coverage: coverageOf(store),
       pprChunkNodes: chunkNodeIds.size, relationsFiltered, relationsDownweighted,
       pprChunkNodesSkipped, chunkFusion,
+      ...(asOf === null ? {} : { asOf: asOf.iso }),
     },
   }
 }
@@ -355,6 +377,8 @@ export interface TraverseOptions {
   readonly hops?: number
   readonly relationTypes?: readonly string[]
   readonly maxNodes?: number
+  /** schema v4 bi-temporal：按此时间点遍历当时有效的边版本（epoch ms / ISO）。 */
+  readonly asOf?: AsOfInput
 }
 
 export function searchTraversal(store: SqliteGraphStore, seed: string, opts: TraverseOptions = {}): Subgraph {
@@ -379,7 +403,8 @@ export function searchTraversal(store: SqliteGraphStore, seed: string, opts: Tra
     startId = (fuzzy[0] as { entity: { id: number } }).entity.id
   }
 
-  const rows = store.bfs([startId], hops, direction, opts.relationTypes, maxNodes)
+  const asOf = resolveAsOf(opts.asOf)
+  const rows = store.bfs([startId], hops, direction, opts.relationTypes, maxNodes, asOf === null ? undefined : { asOf: asOf.ms })
   const nodes: SubgraphNode[] = rows.nodes.map(e => ({
     id: e.id, name: e.name, type: e.type, degree: e.degree, communityId: e.communityId,
   }))
@@ -387,6 +412,7 @@ export function searchTraversal(store: SqliteGraphStore, seed: string, opts: Tra
     srcId: e.relation.srcId, dstId: e.relation.dstId,
     s: e.srcName, r: e.relation.type, o: e.dstName, w: e.relation.weight,
     evidence: [refFor(store, e.relation.srcId)],
+    ...(asOf === null ? {} : validityOf(e.relation)),
   }))
   return { seed, resolved: [store.getEntityById(startId)?.name ?? seed], direction, hops, nodes, edges, truncated: rows.truncated, ambiguousSeeds: [] }
 }

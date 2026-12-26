@@ -385,7 +385,10 @@ export async function handleKbRpc(
         const id = string(body['id'], 'id', 120)
         const question = string(body['question'], 'question', 2000)
         const topK = Math.min(Math.max(Number(body['topK'] ?? 12) || 12, 5), 50)
-        return ok(await provider.query({ id }, { question, mode: 'local', topK }))
+        const asOfBody = body['asOf']
+        const asOf = typeof asOfBody === 'string' && asOfBody.trim() !== '' ? asOfBody.trim().slice(0, 64)
+          : typeof asOfBody === 'number' && Number.isFinite(asOfBody) && asOfBody >= 0 ? asOfBody : undefined
+        return ok(await provider.query({ id }, { question, mode: 'local', topK, asOf }))
       }
       case 'addText': {
         const id = string(body['id'], 'id', 120)

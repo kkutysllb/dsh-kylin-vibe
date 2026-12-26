@@ -325,6 +325,35 @@ describe('v0.2 rpc proactive 设置/快照', () => {
     assert.equal(badSp.error.code, 'INVALID')
   })
 
+  test('recall 支持 asOf 透传（schema v4 bi-temporal）', async () => {
+    const service = new GraphRagServiceImpl()
+    const seen: Array<{ asOf?: string | number }> = []
+    const provider = {
+      id: 'fake',
+      query: async (_t: unknown, q: { asOf?: string | number }) => {
+        seen.push(q)
+        return { mode: 'local', question: 'q', entities: [], relations: [], chunks: [], communities: [], meta: { mode: 'local', llmCalls: 0 } }
+      },
+    } as unknown as GraphRagProvider
+    service.register(provider)
+    const resolve = (pin?: string): GraphRagProvider => service.resolve(pin)
+    const signal = new AbortController().signal
+    const r1 = await handleKbRpc(resolve, 'recall', { id: 'kb1', question: 'q', topK: 5, asOf: '2020-01-01T00:00:00Z' }, signal) as { ok: boolean }
+    assert.equal(r1.ok, true)
+    assert.equal(seen[0]!.asOf, '2020-01-01T00:00:00Z')
+    const r2 = await handleKbRpc(resolve, 'recall', { id: 'kb1', question: 'q', asOf: 1234 }, signal) as { ok: boolean }
+    assert.equal(r2.ok, true)
+    assert.equal(seen[1]!.asOf, 1234)
+    // 非法类型：忽略（不透传），不 500
+    const r3 = await handleKbRpc(resolve, 'recall', { id: 'kb1', question: 'q', asOf: true }, signal) as { ok: boolean }
+    assert.equal(r3.ok, true)
+    assert.equal(seen[2]!.asOf, undefined)
+    // 任意字符串原样透传；时间合法性由 core（parseAsOf → INVALID）在真实 provider 路径校验（tool.test.ts 已覆盖）
+    const r4 = await handleKbRpc(resolve, 'recall', { id: 'kb1', question: 'q', asOf: 'zzz' }, signal) as { ok: boolean }
+    assert.equal(r4.ok, true)
+    assert.equal(seen[3]!.asOf, 'zzz')
+  })
+
   test('provider 无 setProactiveSettings → INVALID（旧 provider 兼容降级）', async () => {
     const service = new GraphRagServiceImpl()
     service.register(fakeProvider())

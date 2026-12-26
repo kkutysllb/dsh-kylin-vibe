@@ -36,6 +36,8 @@ export interface QueryInput {
   readonly maxTokens?: number
   /** 召回测试：证据 chunk 数上限（local，默认 12，钳 5..50）。 */
   readonly topK?: number
+  /** schema v4 bi-temporal（可选）：按此时间点取当时有效的关系版本（epoch ms 或 ISO 8601 字符串）；缺省只看当前。global 模式忽略（摘要不含关系版本）。 */
+  readonly asOf?: string | number
 }
 
 export interface TraverseInput {
@@ -44,6 +46,8 @@ export interface TraverseInput {
   readonly hops?: number
   readonly relationTypes?: readonly string[]
   readonly maxNodes?: number
+  /** schema v4 bi-temporal（可选）：按此时间点遍历当时有效的边版本（epoch ms 或 ISO 8601 字符串）。 */
+  readonly asOf?: string | number
 }
 
 /** 浏览页实体卡（含邻居边）。 */

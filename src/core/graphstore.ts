@@ -12,6 +12,10 @@
  *   dry-run 影响面与后续 recovery anchors；社区由实体的 community_id 动态导出。
  * - v0.3 schema 3（P1）：新增 `entity_merge_audit`（手动合并可撤销快照 + 自动
  *   norm-name 归并留痕）与 `alias_audit`；meta.merge_rule_version 记录归并规则版本。
+ * - v0.3 schema 4（P1 bi-temporal）：relation 重建为带 valid_from/valid_to/
+ *   superseded_by/recorded_at 的版本化边表（去掉 (src,dst,type) UNIQUE，改由
+ *   「同三元组至多一个 current 版本」的写入语义保证）；旧库迁移按关系证据
+ *   chunk 的最早来源 mtime 回填 valid_from，全部默认当前可见（valid_to=NULL）。
  */
 
 import { createHash } from 'node:crypto'
@@ -70,6 +74,17 @@ export interface ExtractionDelta {
   readonly entities: readonly EntityUpsert[]
   readonly relations: readonly RelationUpsert[]
   readonly mentions: readonly { readonly normName: string; readonly spanStart: number; readonly spanEnd: number }[]
+  /** 关系观测时间（epoch ms；schema v4 bi-temporal）：缺省 Date.now()。
+   * 索引管线传来源文件 mtimeMs——同一事实以来源时间为有效时间基准。 */
+  readonly observedAt?: number
+}
+
+/** 关系可见性选项（schema v4）：asOf（epoch ms）按 [valid_from, valid_to) 判断；
+ * 缺省只看当前有效（valid_to IS NULL 且未被取代）。 */
+export interface RelationReadOptions {
+  readonly asOf?: number
+  /** true 时连同已取代/已关闭的历史版本一起返回（审计/导出用；与 asOf 互斥）。 */
+  readonly includeHistorical?: boolean
 }
 
 export interface EntityHit {
@@ -337,6 +352,27 @@ function noteContentHash(note: string): string {
   return createHash('sha256').update(note, 'utf8').digest('hex')
 }
 
+/** v0.3 schema 4：关系表重建为版本化边（P1 bi-temporal）。
+ * 去掉 (src_id,dst_id,type) UNIQUE——同三元组允许历史版本并存（写入语义保证至多一个
+ * current：valid_to IS NULL 且 superseded_by IS NULL）；新增 valid_from/valid_to
+ * （epoch ms，左闭右开 [from, to)，to=NULL=仍生效）、superseded_by（取代者 relation id）
+ * 与 recorded_at（系统记录时间）。 */
+const RELATION_TABLE_V4 = `
+CREATE TABLE relation_v4 (
+  id           INTEGER PRIMARY KEY,
+  src_id      INTEGER NOT NULL REFERENCES entity(id) ON DELETE CASCADE,
+  dst_id      INTEGER NOT NULL REFERENCES entity(id) ON DELETE CASCADE,
+  type        TEXT NOT NULL,
+  weight      INTEGER NOT NULL DEFAULT 1,
+  description TEXT,
+  confidence  REAL NOT NULL DEFAULT 0.5,
+  valid_from    INTEGER,
+  valid_to      INTEGER,
+  superseded_by INTEGER,
+  recorded_at   INTEGER
+);
+`
+
 // ── 实现 ─────────────────────────────────────────────────────────────────────
 
 interface EntityRowRaw {
@@ -346,6 +382,8 @@ interface EntityRowRaw {
 interface RelationRowRaw {
   id: number | bigint; src_id: number | bigint; dst_id: number | bigint; type: string
   weight: number | bigint; description: string | null; confidence: number
+  valid_from: number | bigint | null; valid_to: number | bigint | null
+  superseded_by: number | bigint | null; recorded_at: number | bigint | null
 }
 interface SourceRowRaw {
   id: number | bigint; path: string; abs_path: string; content_hash: string
@@ -356,7 +394,7 @@ interface MergeSnapshot {
   readonly entities: readonly { id: number; normName: string; name: string; type: string; description: string | null; communityId: number | null; degree: number }[]
   readonly aliases: readonly { entityId: number; alias: string }[]
   readonly mentions: readonly { id: number; chunkId: number; entityId: number; spanStart: number; spanEnd: number }[]
-  readonly relations: readonly { id: number; srcId: number; dstId: number; type: string; weight: number; description: string | null; confidence: number }[]
+  readonly relations: readonly { id: number; srcId: number; dstId: number; type: string; weight: number; description: string | null; confidence: number; validFrom: number | null; validTo: number | null; supersededBy: number | null; recordedAt: number | null }[]
   readonly relationEvidence: readonly { relationId: number; chunkId: number }[]
   readonly sourceDerived: readonly { sourceId: number; kind: string; objId: number }[]
 }
@@ -404,11 +442,13 @@ export class SqliteGraphStore {
     // 与 bitemporal 的 v4 升级互不阻塞；旧库直接打开即迁移，见 docs/03-plan/0320）。
     const commCols = this.db.prepare('PRAGMA table_info(community)').all() as Array<{ name: string }>
     if (!commCols.some(c => c.name === 'stable_key')) this.db.exec('ALTER TABLE community ADD COLUMN stable_key TEXT')
+    this.upgradeRelationTableV4()
     this.db.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run('merge_rule_version', MERGE_RULE_VERSION)
     if (version < SCHEMA_VERSION) {
       this.db.exec('BEGIN IMMEDIATE')
       try {
         if (version < 2) this.backfillSourceDerivedTx()
+        if (version < 4) this.backfillRelationValidTimeTx()
         this.db.prepare('UPDATE meta SET value = ? WHERE key = ?').run(String(SCHEMA_VERSION), 'schema_version')
         this.db.exec('COMMIT')
       } catch (error) {
@@ -416,6 +456,47 @@ export class SqliteGraphStore {
         throw error
       }
     }
+  }
+
+  /** v1→v4 表重建（幂等）：relation 缺 valid_from 列时重建为版本化边表。
+   * 需要 PRAGMA foreign_keys=OFF——否则 DROP TABLE relation 会级联清空
+   * relation_evidence（证据随重建一起保留）。重建后立即恢复外键。 */
+  private upgradeRelationTableV4(): void {
+    const cols = (this.db.prepare('PRAGMA table_info(relation)').all() as Array<{ name: string }>).map(c => c.name)
+    if (cols.includes('valid_from')) return
+    this.db.exec('PRAGMA foreign_keys = OFF')
+    try {
+      this.db.exec(RELATION_TABLE_V4)
+      this.db.exec(`
+        INSERT INTO relation_v4 (id, src_id, dst_id, type, weight, description, confidence, valid_from, valid_to, superseded_by, recorded_at)
+          SELECT id, src_id, dst_id, type, weight, description, confidence, NULL, NULL, NULL, NULL FROM relation;
+        DROP TABLE relation;
+        ALTER TABLE relation_v4 RENAME TO relation;
+        CREATE INDEX IF NOT EXISTS idx_relation_src ON relation(src_id);
+        CREATE INDEX IF NOT EXISTS idx_relation_dst ON relation(dst_id);
+        CREATE INDEX IF NOT EXISTS idx_relation_valid_from ON relation(valid_from);
+        CREATE INDEX IF NOT EXISTS idx_relation_valid_to ON relation(valid_to);
+      `)
+    } finally {
+      this.db.exec('PRAGMA foreign_keys = ON')
+    }
+  }
+
+  /** v3→v4 回填：valid_from 取该关系证据 chunk 的最早来源 mtime（确定性抽取/
+   * LLM 抽取都以文件修改时间近似观测时间）；无证据的关系回落当前墙钟。
+   * recorded_at = 迁移时的墙钟；valid_to/superseded_by 保持 NULL（全部当前可见）。
+   * 只在 schema_version < 4 的事务内执行一次，幂等。 */
+  private backfillRelationValidTimeTx(): void {
+    const now = Date.now()
+    this.db.exec(`
+      UPDATE relation SET valid_from = COALESCE((
+        SELECT MIN(s.mtime_ms) FROM relation_evidence e
+          JOIN chunk c ON c.id = e.chunk_id
+          JOIN source s ON s.id = c.source_id
+        WHERE e.relation_id = relation.id), ${now}),
+        recorded_at = ${now}
+      WHERE valid_from IS NULL;
+    `)
   }
 
   /** v1→v2 回填：由现有 mention（来源→实体）与 relation_evidence（来源→关系；
@@ -564,6 +645,7 @@ export class SqliteGraphStore {
   /** 实体 upsert + 关系聚合 + mention + 证据关联，一个事务。
    * 崩溃/异常整体回滚（0202 §4 事务边界约定）。 */
   applyExtraction(delta: ExtractionDelta): void {
+    const observedAt = delta.observedAt ?? Date.now()
     this.tx(() => {
       this.invalidateOpenMergeSnapshotsTx()
       const idByNorm = new Map<string, number>()
@@ -576,7 +658,7 @@ export class SqliteGraphStore {
         const src = idByNorm.get(rel.srcNorm) ?? this.getEntityId(rel.srcNorm)
         const dst = idByNorm.get(rel.dstNorm) ?? this.getEntityId(rel.dstNorm)
         if (src === undefined || dst === undefined) continue // 端点未抽取到，跳过
-        const relId = this.upsertRelationTx(src, dst, rel, delta.chunkId)
+        const relId = this.upsertRelationTx(src, dst, rel, delta.chunkId, observedAt)
         this.recordDerivedTx(delta.sourceId, 'relation', relId)
         this.bumpDegreeTx(src, 1)
         this.bumpDegreeTx(dst, 1)
@@ -652,20 +734,47 @@ export class SqliteGraphStore {
     return r === undefined ? undefined : Number(r.id)
   }
 
-  private upsertRelationTx(src: number, dst: number, rel: RelationUpsert, chunkId: number): number {
-    const existing = this.db.prepare('SELECT id, weight, confidence FROM relation WHERE src_id=? AND dst_id=? AND type=?')
-      .get(BigInt(src), BigInt(dst), rel.type) as { id: number | bigint; weight: number | bigint; confidence: number } | undefined
+  /**
+   * 关系 upsert（schema v4 bi-temporal 版本化语义）：
+   * - 无 current 版本：插入新版本（valid_from=observedAt，valid_to=NULL）。
+   * - 有 current 且 observedAt >= current.valid_from（同/新时间）：更新 current——
+   *   weight+1、置信度加权均值、描述补位；**不**改 valid_from/valid_to（重复同时间
+   *   幂等：不产生新版本、不取代；weight 聚合沿用 v3 行为，兼容旧测试/重索引）。
+   * - observedAt < current.valid_from（更旧证据）：关闭 current（valid_to=observedAt、
+   *   superseded_by=新版本 id），插入新版本（valid_from=observedAt，聚合从 1/conf 重开）。
+   *   旧版本聚合值冻结。区间左闭右开：asOf=observedAt 时看到新版本。
+   * 权重/置信度聚合始终落在生效（current）版本上。
+   */
+  private upsertRelationTx(src: number, dst: number, rel: RelationUpsert, chunkId: number, observedAt: number): number {
+    const current = this.db.prepare(
+      'SELECT id, weight, confidence, valid_from FROM relation WHERE src_id=? AND dst_id=? AND type=? AND valid_to IS NULL AND superseded_by IS NULL ORDER BY valid_from DESC, id DESC LIMIT 1')
+      .get(BigInt(src), BigInt(dst), rel.type) as
+      { id: number | bigint; weight: number | bigint; confidence: number; valid_from: number | bigint | null } | undefined
     let relId: number
-    if (existing) {
-      relId = Number(existing.id)
-      const w = Number(existing.weight)
-      const c = Number(existing.confidence)
-      const newConf = (c * w + rel.confidence) / (w + 1) // 加权均值（0203 §1.6）
-      this.db.prepare('UPDATE relation SET weight = weight + 1, confidence = ?, description = COALESCE(description, ?) WHERE id = ?')
-        .run(newConf, rel.description, BigInt(relId))
+    if (current) {
+      const curId = Number(current.id)
+      const from = current.valid_from === null ? observedAt : Number(current.valid_from)
+      if (observedAt >= from) {
+        // 同/新证据：聚合进 current（重复同时间幂等，不产生新版本）
+        relId = curId
+        const w = Number(current.weight)
+        const c = Number(current.confidence)
+        const newConf = (c * w + rel.confidence) / (w + 1) // 加权均值（0203 §1.6）
+        this.db.prepare('UPDATE relation SET weight = weight + 1, confidence = ?, description = COALESCE(description, ?) WHERE id = ?')
+          .run(newConf, rel.description, BigInt(curId))
+      } else {
+        // 更旧的证据：关闭 current 并插入历史版本
+        const res = this.db.prepare(
+          'INSERT INTO relation (src_id, dst_id, type, weight, description, confidence, valid_from, valid_to, superseded_by, recorded_at) VALUES (?, ?, ?, 1, ?, ?, ?, NULL, NULL, ?)')
+          .run(BigInt(src), BigInt(dst), rel.type, rel.description, rel.confidence, BigInt(observedAt), BigInt(Date.now()))
+        relId = Number(res.lastInsertRowid)
+        this.db.prepare('UPDATE relation SET valid_to = ?, superseded_by = ? WHERE id = ?')
+          .run(BigInt(observedAt), BigInt(relId), BigInt(curId))
+      }
     } else {
-      const res = this.db.prepare('INSERT INTO relation (src_id, dst_id, type, weight, description, confidence) VALUES (?, ?, ?, 1, ?, ?)')
-        .run(BigInt(src), BigInt(dst), rel.type, rel.description, rel.confidence)
+      const res = this.db.prepare(
+        'INSERT INTO relation (src_id, dst_id, type, weight, description, confidence, valid_from, valid_to, superseded_by, recorded_at) VALUES (?, ?, ?, 1, ?, ?, ?, NULL, NULL, ?)')
+        .run(BigInt(src), BigInt(dst), rel.type, rel.description, rel.confidence, BigInt(observedAt), BigInt(Date.now()))
       relId = Number(res.lastInsertRowid)
     }
     this.db.prepare('INSERT OR IGNORE INTO relation_evidence (relation_id, chunk_id) VALUES (?, ?)').run(BigInt(relId), BigInt(chunkId))
@@ -689,7 +798,21 @@ export class SqliteGraphStore {
     return {
       id: Number(r.id), srcId: Number(r.src_id), dstId: Number(r.dst_id), type: r.type as RelationType,
       weight: Number(r.weight), description: r.description, confidence: Number(r.confidence),
+      validFrom: n(r.valid_from), validTo: n(r.valid_to), supersededBy: n(r.superseded_by),
     }
+  }
+
+  /** schema v4 可见性 SQL：返回 WHERE 片段与参数。
+   * - current（缺省）：valid_to IS NULL 且未被取代；
+   * - asOf=T：valid_from <= T 且 (valid_to IS NULL OR valid_to > T)（左闭右开）；
+   * - includeHistorical：不加任何时间条件。 */
+  private relationVisibility(opts: RelationReadOptions | undefined): { sql: string; params: Array<string | bigint> } {
+    if (opts?.includeHistorical === true) return { sql: '', params: [] }
+    if (opts?.asOf !== undefined) {
+      if (!Number.isFinite(opts.asOf) || opts.asOf < 0) throw new Error('INVALID_ASOF: asOf 必须为非负 epoch ms')
+      return { sql: 'r.valid_from IS NOT NULL AND r.valid_from <= ? AND (r.valid_to IS NULL OR r.valid_to > ?)', params: [BigInt(Math.trunc(opts.asOf)), BigInt(Math.trunc(opts.asOf))] }
+    }
+    return { sql: 'r.valid_to IS NULL AND r.superseded_by IS NULL', params: [] }
   }
 
   getEntity(normName: string): Entity | null {
@@ -730,8 +853,9 @@ export class SqliteGraphStore {
     return out
   }
 
-  neighbors(id: number, dir: 'out' | 'in' | 'both', types?: readonly string[]): readonly EdgeRow[] {
-    // confidence < 0 = 审查排除（0207 §4.2）：遍历/证据组装一律过滤
+  neighbors(id: number, dir: 'out' | 'in' | 'both', types?: readonly string[], readOpts?: RelationReadOptions): readonly EdgeRow[] {
+    // confidence < 0 = 审查排除（0207 §4.2）：遍历/证据组装一律过滤；
+    // schema v4：缺省只看当前有效版本（valid_to IS NULL 且未被取代），asOf 按区间判断
     const conds: string[] = ['r.confidence >= 0']
     const params: (string | bigint)[] = []
     if (dir === 'out') conds.push('r.src_id = ?')
@@ -743,6 +867,8 @@ export class SqliteGraphStore {
       conds.push(`r.type IN (${types.map(() => '?').join(',')})`)
       params.push(...types)
     }
+    const vis = this.relationVisibility(readOpts)
+    if (vis.sql !== '') { conds.push(vis.sql); params.push(...vis.params) }
     const rows = this.db.prepare(
       `SELECT r.*, se.name AS src_name, de.name AS dst_name, se.type AS src_type, de.type AS dst_type FROM relation r
        JOIN entity se ON se.id = r.src_id JOIN entity de ON de.id = r.dst_id
@@ -753,7 +879,7 @@ export class SqliteGraphStore {
 
   /** BFS 遍历：节点预算硬上限 + 截断标记（0203 §2.3）。 */
   bfs(startIds: readonly number[], hops: number, dir: 'out' | 'in' | 'both',
-    types: readonly string[] | undefined, budget: number): SubgraphRows {
+    types: readonly string[] | undefined, budget: number, readOpts?: RelationReadOptions): SubgraphRows {
     const visited = new Set<number>(startIds)
     let frontier = [...startIds]
     const edges: EdgeRow[] = []
@@ -761,7 +887,7 @@ export class SqliteGraphStore {
     for (let h = 0; h < hops; h++) {
       const next: number[] = []
       for (const node of frontier) {
-        for (const edge of this.neighbors(node, dir, types)) {
+        for (const edge of this.neighbors(node, dir, types, readOpts)) {
           const other = edge.relation.srcId === node ? edge.relation.dstId : edge.relation.srcId
           edges.push(edge)
           if (!visited.has(other)) {
@@ -936,7 +1062,7 @@ export class SqliteGraphStore {
       .all(BigInt(sourceId), BigInt(targetId)) as Array<Record<string, unknown>>
     const rawMentions = this.db.prepare('SELECT id, chunk_id, entity_id, span_start, span_end FROM mention WHERE entity_id IN (?, ?) ORDER BY id')
       .all(BigInt(sourceId), BigInt(targetId)) as Array<Record<string, unknown>>
-    const rawRelations = this.db.prepare('SELECT id, src_id, dst_id, type, weight, description, confidence FROM relation WHERE src_id IN (?, ?) OR dst_id IN (?, ?) ORDER BY id')
+    const rawRelations = this.db.prepare('SELECT id, src_id, dst_id, type, weight, description, confidence, valid_from, valid_to, superseded_by, recorded_at FROM relation WHERE src_id IN (?, ?) OR dst_id IN (?, ?) ORDER BY id')
       .all(BigInt(sourceId), BigInt(targetId), BigInt(sourceId), BigInt(targetId)) as Array<Record<string, unknown>>
     const relIds = rawRelations.map(r => Number(r.id as number | bigint))
     const rawEvidence = relIds.length === 0 ? [] : this.db.prepare(`SELECT relation_id, chunk_id FROM relation_evidence WHERE relation_id IN (${relIds.map(() => '?').join(',')}) ORDER BY relation_id, chunk_id`)
@@ -952,7 +1078,7 @@ export class SqliteGraphStore {
       })),
       aliases: rawAliases.map(r => ({ entityId: Number(r.entity_id as number | bigint), alias: r.alias as string })),
       mentions: rawMentions.map(r => ({ id: Number(r.id as number | bigint), chunkId: Number(r.chunk_id as number | bigint), entityId: Number(r.entity_id as number | bigint), spanStart: Number(r.span_start as number | bigint), spanEnd: Number(r.span_end as number | bigint) })),
-      relations: rawRelations.map(r => ({ id: Number(r.id as number | bigint), srcId: Number(r.src_id as number | bigint), dstId: Number(r.dst_id as number | bigint), type: r.type as string, weight: Number(r.weight as number | bigint), description: (r.description as string | null), confidence: Number(r.confidence) })),
+      relations: rawRelations.map(r => ({ id: Number(r.id as number | bigint), srcId: Number(r.src_id as number | bigint), dstId: Number(r.dst_id as number | bigint), type: r.type as string, weight: Number(r.weight as number | bigint), description: (r.description as string | null), confidence: Number(r.confidence), validFrom: n(r.valid_from as number | bigint | null), validTo: n(r.valid_to as number | bigint | null), supersededBy: n(r.superseded_by as number | bigint | null), recordedAt: n(r.recorded_at as number | bigint | null) })),
       relationEvidence: rawEvidence.map(r => ({ relationId: Number(r.relation_id as number | bigint), chunkId: Number(r.chunk_id as number | bigint) })),
       sourceDerived: rawDerived.map(r => ({ sourceId: Number(r.source_id as number | bigint), kind: r.kind as string, objId: Number(r.obj_id as number | bigint) })),
     }
@@ -990,7 +1116,8 @@ export class SqliteGraphStore {
           this.db.prepare("DELETE FROM source_derived WHERE kind = 'relation' AND obj_id = ?").run(BigInt(relId))
           continue
         }
-        const dup = this.db.prepare('SELECT id, weight, confidence, description FROM relation WHERE src_id = ? AND dst_id = ? AND type = ? AND id <> ?')
+        // schema v4：优先并入该三元组的 current 版本（历史版本不接收聚合）
+        const dup = this.db.prepare('SELECT id, weight, confidence, description FROM relation WHERE src_id = ? AND dst_id = ? AND type = ? AND id <> ? AND valid_to IS NULL AND superseded_by IS NULL')
           .get(BigInt(ns), BigInt(nd), type, BigInt(relId)) as { id: number | bigint; weight: number | bigint; confidence: number; description: string | null } | undefined
         if (dup) {
           const dupId = Number(dup.id); const w1 = Number(dup.weight); const c1 = Number(dup.confidence)
@@ -1057,8 +1184,10 @@ export class SqliteGraphStore {
           .run(BigInt(m.id), BigInt(m.chunkId), BigInt(m.entityId), BigInt(m.spanStart), BigInt(m.spanEnd))
       }
       for (const r of snap.relations) {
-        this.db.prepare('INSERT INTO relation (id, src_id, dst_id, type, weight, description, confidence) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .run(BigInt(r.id), BigInt(r.srcId), BigInt(r.dstId), r.type, BigInt(r.weight), r.description, r.confidence)
+        this.db.prepare('INSERT INTO relation (id, src_id, dst_id, type, weight, description, confidence, valid_from, valid_to, superseded_by, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .run(BigInt(r.id), BigInt(r.srcId), BigInt(r.dstId), r.type, BigInt(r.weight), r.description, r.confidence,
+            r.validFrom === null ? null : BigInt(r.validFrom), r.validTo === null ? null : BigInt(r.validTo),
+            r.supersededBy === null ? null : BigInt(r.supersededBy), r.recordedAt === null ? null : BigInt(r.recordedAt))
       }
       for (const ev of snap.relationEvidence) {
         this.db.prepare('INSERT OR IGNORE INTO relation_evidence (relation_id, chunk_id) VALUES (?, ?)').run(BigInt(ev.relationId), BigInt(ev.chunkId))
@@ -1268,15 +1397,17 @@ export class SqliteGraphStore {
   }
 
   /** 给定实体集内部的边（local 证据组装用）。 */
-  relationsAmong(entityIds: ReadonlySet<number>, limit = 40): readonly EdgeRow[] {
+  relationsAmong(entityIds: ReadonlySet<number>, limit = 40, readOpts?: RelationReadOptions): readonly EdgeRow[] {
     if (entityIds.size === 0) return []
     const ph = [...entityIds].map(() => '?').join(',')
     const params = [...entityIds].map(BigInt)
+    const vis = this.relationVisibility(readOpts)
+    const visSql = vis.sql === '' ? '' : ` AND ${vis.sql}`
     const rows = this.db.prepare(
       `SELECT r.*, se.name AS src_name, de.name AS dst_name, se.type AS src_type, de.type AS dst_type FROM relation r
        JOIN entity se ON se.id = r.src_id JOIN entity de ON de.id = r.dst_id
-       WHERE r.confidence >= 0 AND r.src_id IN (${ph}) AND r.dst_id IN (${ph}) ORDER BY r.weight DESC LIMIT ?`,
-    ).all(...params, ...params, BigInt(limit)) as unknown as Array<RelationRowRaw & { src_name: string; dst_name: string; src_type: string; dst_type: string }>
+       WHERE r.confidence >= 0${visSql} AND r.src_id IN (${ph}) AND r.dst_id IN (${ph}) ORDER BY r.weight DESC LIMIT ?`,
+    ).all(...vis.params, ...params, ...params, BigInt(limit)) as unknown as Array<RelationRowRaw & { src_name: string; dst_name: string; src_type: string; dst_type: string }>
     return rows.map(r => ({ relation: this.mapRelation(r), srcName: r.src_name, dstName: r.dst_name, srcType: r.src_type, dstType: r.dst_type }))
   }
 
@@ -1300,8 +1431,11 @@ export class SqliteGraphStore {
     return chunk[0] ?? null
   }
 
-  allRelations(): readonly Relation[] {
-    return (this.db.prepare('SELECT * FROM relation').all() as unknown as RelationRowRaw[]).map(r => this.mapRelation(r))
+  /** 全量关系（缺省仅当前有效版本；includeHistorical 含历史版本，asOf 按区间）。 */
+  allRelations(readOpts?: RelationReadOptions): readonly Relation[] {
+    const vis = this.relationVisibility(readOpts)
+    const sql = vis.sql === '' ? 'SELECT * FROM relation ORDER BY id' : `SELECT * FROM relation r WHERE ${vis.sql} ORDER BY r.id`
+    return (this.db.prepare(sql).all(...vis.params) as unknown as RelationRowRaw[]).map(r => this.mapRelation(r))
   }
 
   // ── 社区（读/写；重算随 lpa.ts 于 W4 提供）───────────────────────────────
@@ -1644,6 +1778,22 @@ export class SqliteGraphStore {
     this.db.prepare('UPDATE relation SET src_id = ?, dst_id = ?, type = ?, confidence = 1 WHERE id = ?')
       .run(BigInt(srcId), BigInt(dstId), newType, BigInt(id))
     this.markCommunitiesDirty() // 0320：人工更正改动图结构，置位兜底重算
+    // schema v4：relation 已无 (src,dst,type) UNIQUE——人工更正若与既有 current 版本
+    // 撞三元组，聚合进该 current（加权均值），删除被更正行并迁移证据/lineage。
+    const dup = this.db.prepare('SELECT id, weight, confidence, description FROM relation WHERE src_id = ? AND dst_id = ? AND type = ? AND id <> ? AND valid_to IS NULL AND superseded_by IS NULL')
+      .get(BigInt(srcId), BigInt(dstId), newType, BigInt(id)) as { id: number | bigint; weight: number | bigint; confidence: number; description: string | null } | undefined
+    if (dup) {
+      const dupId = Number(dup.id)
+      const w1 = Number(dup.weight); const c1 = Number(dup.confidence)
+      const total = w1 + 1
+      const mixed = c1 < 0 ? -1 : (c1 * w1 + 1) / total
+      this.db.prepare('UPDATE relation SET weight = ?, confidence = ?, description = COALESCE(description, (SELECT description FROM relation WHERE id = ?)) WHERE id = ?')
+        .run(BigInt(total), mixed, BigInt(id), BigInt(dupId))
+      this.db.prepare('INSERT OR IGNORE INTO relation_evidence (relation_id, chunk_id) SELECT ?, chunk_id FROM relation_evidence WHERE relation_id = ?').run(BigInt(dupId), BigInt(id))
+      this.db.prepare("INSERT OR IGNORE INTO source_derived (source_id, kind, obj_id) SELECT source_id, 'relation', ? FROM source_derived WHERE kind = 'relation' AND obj_id = ?").run(BigInt(dupId), BigInt(id))
+      this.db.prepare("DELETE FROM source_derived WHERE kind = 'relation' AND obj_id = ?").run(BigInt(id))
+      this.db.prepare('DELETE FROM relation WHERE id = ?').run(BigInt(id))
+    }
     // 更正可能引入/迁移端点：全量重算度数（cleanupOrphanEntities 同式）。
     this.db.exec(`UPDATE entity SET degree = (SELECT COUNT(*) FROM relation r WHERE r.src_id = entity.id OR r.dst_id = entity.id)`)
     return { changed: true }

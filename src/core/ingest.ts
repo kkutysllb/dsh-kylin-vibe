@@ -152,13 +152,15 @@ export async function runIngest(
    * 返回文件级结果；abort 由调用方统一收尾（source 回 pending）。 */
   const runPipeline = async (
     srcId: number,
-    f: { readonly path: string },
+    f: { readonly path: string; readonly mtimeMs?: number },
     text: string,
     opts: { readonly visionPrecomputed?: ExtractedItem; readonly deterministicItems?: ExtractedItem; readonly deterministicOnly?: boolean } = {},
   ): Promise<{
     aborted: boolean; fileFailed: boolean; fileQuarantined: boolean
     llmCalls: number; tokensIn: number; tokensOut: number; quarantined: number
   }> => {
+    // schema v4 bi-temporal：关系观测时间取来源文件 mtime（同一事实的有效时间基准）
+    const observedAt = typeof f.mtimeMs === 'number' && Number.isFinite(f.mtimeMs) && f.mtimeMs >= 0 ? Math.trunc(f.mtimeMs) : Date.now()
     const chunks = chunkText(f.path, text, cfg.chunk)
     store.replaceChunks(srcId, chunks.map(c => ({
       ordinal: c.ordinal, startLine: c.startLine, endLine: c.endLine,
@@ -185,6 +187,7 @@ export async function runIngest(
           entities: all.entities.filter(e => names.includes(e.n)).map(e => ({ normName: normName(e.n), name: e.n, type: e.t, description: e.d, confidence: e.c })),
           relations: hitRels.map(r => ({ srcNorm: normName(r.s), dstNorm: normName(r.o), type: r.r, description: r.d, confidence: r.c })),
           mentions: computeMentions(chunkRow.text, names),
+          observedAt,
         }
         store.applyExtraction(delta)
       }
@@ -221,6 +224,7 @@ export async function runIngest(
             entities: ents.map(e => ({ normName: normName(e.n), name: e.n, type: e.t, description: e.d, confidence: e.c })),
             relations: chunkRels.map(r => ({ srcNorm: normName(r.s), dstNorm: normName(r.o), type: r.r, description: r.d, confidence: r.c })),
             mentions: computeMentions(chunkRow.text, names),
+            observedAt,
           })
         }
         // 兜底：极端情况下（如实体名不在任何 chunk 文本里且无关系）仍确保实体落库。
@@ -233,6 +237,7 @@ export async function runIngest(
             sourceId: srcId, chunkId: firstChunk.id,
             entities: missing.map(e => ({ normName: normName(e.n), name: e.n, type: e.t, description: e.d, confidence: e.c })),
             relations: [], mentions: [],
+            observedAt,
           })
         }
       }
@@ -257,6 +262,7 @@ export async function runIngest(
           entities: res.items.entities.map(e => ({ normName: normName(e.n), name: e.n, type: e.t, description: e.d, confidence: e.c })),
           relations: res.items.relations.map(r => ({ srcNorm: normName(r.s), dstNorm: normName(r.o), type: r.r, description: r.d, confidence: r.c })),
           mentions: computeMentions(chunkRow.text, names),
+          observedAt,
         }
         store.applyExtraction(delta)
       } else if (res.errorCode === 'EMPTY') {
@@ -277,6 +283,7 @@ export async function runIngest(
               entities: sub.items.entities.map(e => ({ normName: normName(e.n), name: e.n, type: e.t, description: e.d, confidence: e.c })),
               relations: sub.items.relations.map(r => ({ srcNorm: normName(r.s), dstNorm: normName(r.o), type: r.r, description: r.d, confidence: r.c })),
               mentions: computeMentions(half.text, names).map(m => ({ normName: m.normName, spanStart: m.spanStart + half.offset, spanEnd: m.spanEnd + half.offset })),
+              observedAt,
             })
           } else if (sub.errorCode !== 'EMPTY') {
             q++

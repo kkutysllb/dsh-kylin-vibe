@@ -71,6 +71,15 @@ export interface Relation {
   readonly description: string | null
   /** 抽取置信度的聚合均值。 */
   readonly confidence: number
+  /**
+   * 边级时序有效性（schema v4，bi-temporal P1）。validFrom/validTo 为 epoch ms；
+   * 区间 **左闭右开**：[validFrom, validTo)，validTo=null 表示仍然生效（当前版本）。
+   * supersededBy 指向取代本版本的新关系 id（仅作显式取代标记；可见性判断以 validTo 为准）。
+   * 旧版本（已被取代）只保留最终聚合的 weight/confidence，不再参与任何默认查询。
+   */
+  readonly validFrom: number | null
+  readonly validTo: number | null
+  readonly supersededBy: number | null
 }
 
 // ── 源文件与文本块 ───────────────────────────────────────────────────────────
@@ -225,6 +234,10 @@ export interface EvidenceRelation {
   readonly o: string
   readonly w: number
   readonly evidence: readonly { readonly path: string; readonly lines: string }[]
+  /** v0.3 schema v4：边有效期（epoch ms；validTo=null=仍生效）。缺省省略 = 未启用 asOf 的兼容输出。 */
+  readonly validFrom?: number | null
+  readonly validTo?: number | null
+  readonly supersededBy?: number | null
 }
 
 export interface EvidenceCommunity {
@@ -251,6 +264,8 @@ export interface QueryMeta {
   readonly chunkFusion?: 'rrf' | 'append'
   readonly relationsFiltered?: number
   readonly relationsDownweighted?: number
+  /** v0.3 schema v4：本次查询生效的 asOf（ISO 8601 字符串）；缺省 = 只看当前有效版本。 */
+  readonly asOf?: string
 }
 
 /** local/global 查询的统一证据包（0204 §2.1）。分级呈现：结构理解层
@@ -281,6 +296,10 @@ export interface SubgraphEdge {
   readonly o: string
   readonly w: number
   readonly evidence: readonly { readonly path: string; readonly lines: string }[]
+  /** v0.3 schema v4：边有效期（同 EvidenceRelation）。 */
+  readonly validFrom?: number | null
+  readonly validTo?: number | null
+  readonly supersededBy?: number | null
 }
 
 /** `graphrag_graph` 的输出（0204 §2.2）。 */
@@ -583,4 +602,23 @@ export class GraphRagError extends Error {
     super(`[${code}] ${message}`)
     this.name = 'GraphRagError'
   }
+}
+
+/** asOf 解析（schema v4 P1 bi-temporal）：接受 epoch ms（number 或纯数字字符串）或
+ * ISO 8601 字符串；非法/非有限值抛 INVALID。返回 epoch ms。 */
+export function parseAsOf(input: string | number): number {
+  if (typeof input === 'number') {
+    if (!Number.isFinite(input) || input < 0) throw new GraphRagError('INVALID', `asOf 必须为非负 epoch ms 或 ISO 时间字符串：${input}`)
+    return Math.trunc(input)
+  }
+  const s = input.trim()
+  if (s === '') throw new GraphRagError('INVALID', 'asOf 不能为空')
+  if (/^-?\d+$/.test(s)) {
+    const ms = Number(s)
+    if (!Number.isFinite(ms) || ms < 0) throw new GraphRagError('INVALID', `asOf 数值非法：${s}`)
+    return Math.trunc(ms)
+  }
+  const ms = Date.parse(s)
+  if (Number.isNaN(ms)) throw new GraphRagError('INVALID', `asOf 无法解析为时间：${s}（接受 epoch ms 或 ISO 8601）`)
+  return ms
 }

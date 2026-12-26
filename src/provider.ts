@@ -844,7 +844,7 @@ export class LocalGraphRagProvider implements GraphRagProvider {
     const pack = mode === 'global'
       ? await searchGlobal(store, q.question, { maxTokens: q.maxTokens, scorer: this.globalScorer() })
       : searchLocal(store, q.question, {
-        maxTokens: q.maxTokens, chunkLimit: q.topK,
+        maxTokens: q.maxTokens, chunkLimit: q.topK, asOf: q.asOf,
         chunkFusion: this.config.retrieval.chunkFusion,
         ppr: { chunkNodes: this.config.retrieval.chunkNodes, maxChunkNodes: this.config.retrieval.maxChunkNodes, tripleWeights: this.config.retrieval.tripleWeights },
       })

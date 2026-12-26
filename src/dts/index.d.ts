@@ -28,6 +28,7 @@ export interface QueryInput {
   readonly mode: 'local' | 'global' | 'auto'
   readonly maxTokens?: number
   readonly topK?: number
+  readonly asOf?: string | number
 }
 
 export interface TraverseInput {
@@ -36,6 +37,7 @@ export interface TraverseInput {
   readonly hops?: number
   readonly relationTypes?: readonly string[]
   readonly maxNodes?: number
+  readonly asOf?: string | number
 }
 
 /** 证据包（结构最小形态）：分层 = 结构理解层（entities/relations/communities，

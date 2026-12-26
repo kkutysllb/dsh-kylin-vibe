@@ -207,6 +207,27 @@ describe('五工具契约（端到端）', () => {
     assert.equal(r3.ok, true)
     assert.ok(r3.value.edges.some(e => e.s === '订单服务'))
 
+    // schema v4：asOf 参数（graphrag_query / graphrag_graph）
+    // 合法 ISO：查询照常返回，meta 带 asOf
+    const qAsOf = await q.execute({ question: '订单服务和库存服务如何协作', kb: '工具冒烟库', asOf: '2020-01-01T00:00:00Z' }, execOf({})) as { ok: boolean; value: { meta: { asOf?: string } } }
+    assert.equal(qAsOf.ok, true)
+    assert.equal(qAsOf.value.meta.asOf, '2020-01-01T00:00:00.000Z')
+    // 合法 epoch ms（graph）：照常返回
+    const gAsOf = await g.execute({ seed: '库存服务', direction: 'in', hops: 1, kb: '工具冒烟库', asOf: 1577836800000 }, execOf({})) as { ok: boolean; value: { edges: { validFrom?: number | null }[] } }
+    assert.equal(gAsOf.ok, true)
+    assert.ok(Array.isArray(gAsOf.value.edges))
+    // 非法类型：拒绝（invalid）
+    const qAsOfBad = await q.execute({ question: 'x', kb: '工具冒烟库', asOf: true }, execOf({})) as { ok: boolean; error: { code: string } }
+    assert.equal(qAsOfBad.ok, false)
+    assert.equal(qAsOfBad.error.code, 'invalid')
+    // 非法字符串（不可解析时间）：core 抛 INVALID
+    const qAsOfBadStr = await q.execute({ question: '订单服务和库存服务如何协作', kb: '工具冒烟库', asOf: 'not-a-time' }, execOf({})) as { ok: boolean; error: { code: string } }
+    assert.equal(qAsOfBadStr.ok, false)
+    assert.equal(qAsOfBadStr.error.code, 'INVALID')
+    const gAsOfBad = await g.execute({ seed: '库存服务', kb: '工具冒烟库', asOf: 'not-a-time' }, execOf({})) as { ok: boolean; error: { code: string } }
+    assert.equal(gAsOfBad.ok, false)
+    assert.equal(gAsOfBad.error.code, 'INVALID')
+
     // status 总览（不传 kb）+ 单库
     const st = defByName('graphrag_status')
     const r4 = await st.execute({}, execOf({})) as { ok: boolean; value: { kbName: null; kbsOverview: { name: string; filesIndexed: number }[]; files: { indexed: number }; graph: { entities: number } } }

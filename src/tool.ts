@@ -117,6 +117,7 @@ export function graphragToolDefs(services: ToolServices, config: ToolConfig = {}
         question: { type: 'string', description: '自然语言问题（≤500 字）' },
         mode: { type: 'string', enum: ['auto', 'local', 'global'], description: '缺省 auto：按问题意图自动选 local/global；关系、调用、依赖、影响、实现细节等选 local（零 LLM）；整体架构、主题、跨文档综合选 global（社区摘要）。' },
         maxTokens: { type: 'number', description: '证据包 token 预算，缺省 6000，上限 12000' },
+        asOf: { type: ['string', 'number'], description: '可选：边级时序有效性（bi-temporal）。按此时间点返回当时有效的关系版本；接受 epoch ms 或 ISO 8601 字符串（如 "2026-01-01"）。缺省只看当前有效版本（未取代且未关闭）。global 模式忽略本参数。' },
         kb: { type: 'string', description: '可选：知识库名；缺省按调用方 cwd 唯一命中的库解析，其次唯一库；多库不明确会报 KB_AMBIGUOUS，此时先用 graphrag_status 看名单' },
       },
       required: ['question'],
@@ -134,7 +135,12 @@ export function graphragToolDefs(services: ToolServices, config: ToolConfig = {}
         }
         const mode = a['mode'] === 'global' ? 'global' : a['mode'] === 'local' ? 'local' : 'auto'
         const maxTokens = typeof a['maxTokens'] === 'number' ? Math.min(Math.max(a['maxTokens'], 1000), 12_000) : undefined
-        const pack = await resolve().query(kbRefOf(a), { question: question.slice(0, 500), mode, maxTokens }, cwd)
+        const asOfRaw = a['asOf']
+        if (asOfRaw !== undefined && asOfRaw !== null && typeof asOfRaw !== 'string' && typeof asOfRaw !== 'number') {
+          throw new ToolRejection('invalid', 'asOf 必须是 epoch ms（number）或 ISO 8601 时间字符串')
+        }
+        const asOf = asOfRaw === null ? undefined : asOfRaw
+        const pack = await resolve().query(kbRefOf(a), { question: question.slice(0, 500), mode, maxTokens, asOf }, cwd)
         return { ok: true, value: pack }
       } catch (error) {
         return toolEnvelope(error)
@@ -153,6 +159,7 @@ export function graphragToolDefs(services: ToolServices, config: ToolConfig = {}
         hops: { type: 'number', description: '1..4，缺省 2' },
         relationTypes: { type: 'array', items: { type: 'string' }, description: '过滤边类型，如 ["calls","imports"]' },
         maxNodes: { type: 'number', description: '缺省 200，上限 500' },
+        asOf: { type: ['string', 'number'], description: '可选：按此时间点遍历当时有效的边版本（bi-temporal；epoch ms 或 ISO 8601）。缺省只看当前有效边（未被取代/未关闭）。' },
         kb: { type: 'string', description: '可选：知识库名；缺省按工作区自动匹配（多库时必须指定）' },
       },
       required: ['seed'],
@@ -174,7 +181,11 @@ export function graphragToolDefs(services: ToolServices, config: ToolConfig = {}
         const relationTypes = Array.isArray(a['relationTypes'])
           ? a['relationTypes'].filter((t): t is string => typeof t === 'string')
           : undefined
-        const sub = await resolve().traverse(kbRefOf(a), { seed: seed.slice(0, 200), direction, hops, relationTypes, maxNodes }, cwd)
+        const asOfRaw = a['asOf']
+        if (asOfRaw !== undefined && asOfRaw !== null && typeof asOfRaw !== 'string' && typeof asOfRaw !== 'number') {
+          throw new ToolRejection('invalid', 'asOf 必须是 epoch ms（number）或 ISO 8601 时间字符串')
+        }
+        const sub = await resolve().traverse(kbRefOf(a), { seed: seed.slice(0, 200), direction, hops, relationTypes, maxNodes, asOf: asOfRaw === null ? undefined : asOfRaw }, cwd)
         return { ok: true, value: sub }
       } catch (error) {
         return toolEnvelope(error)

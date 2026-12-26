@@ -430,7 +430,7 @@ describe('来源 lineage 与 forget dry-run（P1）', () => {
     } finally { s.close(); rmSync(d, { recursive: true, force: true }) }
   })
 
-  test('schema v1 → v3 迁移：由 mention/relation_evidence 回填 lineage，幂等重开', () => {
+  test('schema v1 → v4 迁移：由 mention/relation_evidence 回填 lineage，幂等重开', () => {
     const d = mkdtempSync(join(tmpdir(), 'graphrag-migrate-'))
     const path = join(d, 'm.db')
     const s = new SqliteGraphStore(path)
