@@ -166,6 +166,18 @@ describe('v0.2 确定性代码抽取 + status 成本/版本 + query auto', () =>
       } finally { p2.dispose() }
     } finally { p.dispose(); rmSync(dir, { recursive: true, force: true }) }
   })
+
+  test('retrieval 配置：默认 rrf/chunkNodes/5000/tripleWeights，访问参数钳制', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'graphrag-retrieval-cfg-'))
+    try {
+      const d = clampConfig({ dataDir: dir })
+      assert.deepEqual(d.retrieval, { chunkFusion: 'rrf', chunkNodes: true, maxChunkNodes: 5000, tripleWeights: true })
+      const c = clampConfig({ dataDir: dir, retrieval: { chunkFusion: 'append', chunkNodes: false, maxChunkNodes: 0, tripleWeights: false } })
+      assert.deepEqual(c.retrieval, { chunkFusion: 'append', chunkNodes: false, maxChunkNodes: 1, tripleWeights: false })
+      const c2 = clampConfig({ dataDir: dir, retrieval: { chunkFusion: 'weird', chunkNodes: 0, maxChunkNodes: 9e9, tripleWeights: 'no' } })
+      assert.deepEqual(c2.retrieval, { chunkFusion: 'rrf', chunkNodes: true, maxChunkNodes: 1_000_000, tripleWeights: true })
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
 })
 
 describe('P2 OKF/Markdown 只读导出', () => {

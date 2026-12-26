@@ -1,0 +1,2378 @@
+{
+  "benchmark": "chunk-node-ppr-and-triple-filter-v1",
+  "generatedAt": "2026-12-26T04:42:33.434Z",
+  "environment": {
+    "node": "v24.24.0",
+    "platform": "darwin",
+    "release": "27.3.0",
+    "arch": "arm64",
+    "cpu": [
+      "Apple M4 Max"
+    ],
+    "cores": 16
+  },
+  "protocol": {
+    "path": "tests/eval/retrieval/PROTOCOL.md",
+    "primaryMetric": "MRR@10",
+    "perFamily": 10,
+    "bootstrapResamples": 2000,
+    "bootstrapSeed": 20261226,
+    "latency": {
+      "warmup": 2,
+      "reps": 20
+    }
+  },
+  "fixture": {
+    "kind": "synthetic-controlled-deterministic",
+    "queries": 40,
+    "families": [
+      "alias-co-mention",
+      "generic-relates-to",
+      "excluded-edge",
+      "multi-hop-co-mention"
+    ],
+    "sourceDocs": 260,
+    "sources": 260,
+    "chunks": 260,
+    "entities": 180,
+    "relations": 130,
+    "mentions": 280,
+    "buildMs": 49.49,
+    "sha256": "0d15df92526d771e5765e2406edc62fba6500fc0c3f44925db6c34af79aa3d84"
+  },
+  "options": {
+    "topK": 15,
+    "chunkLimit": 5,
+    "chunkPerEntity": 2,
+    "maxTokens": 120000,
+    "arms": [
+      {
+        "id": "legacy",
+        "chunkNodes": false,
+        "tripleWeights": false
+      },
+      {
+        "id": "chunk-only",
+        "chunkNodes": true,
+        "tripleWeights": false
+      },
+      {
+        "id": "triple-only",
+        "chunkNodes": false,
+        "tripleWeights": true
+      },
+      {
+        "id": "full",
+        "chunkNodes": true,
+        "tripleWeights": true
+      }
+    ]
+  },
+  "arms": {
+    "legacy": {
+      "label": "legacy (实体图 PPR；无 chunk 节点 / 无三元组权重)",
+      "config": {
+        "chunkNodes": false,
+        "tripleWeights": false
+      },
+      "overall": {
+        "n": 40,
+        "mrrAt10": 0,
+        "hitAt1": 0,
+        "hitAt3": 0,
+        "hitAt5": 0,
+        "ndcgAt5": 0,
+        "noSeed": 0,
+        "meanChunksReturned": 4.25,
+        "meanPprIterations": 20,
+        "meanPprChunkNodes": 0,
+        "meanRelationsFiltered": 0,
+        "meanRelationsDownweighted": 0,
+        "latencyMs": {
+          "mean": 1.9414,
+          "p50": 2.0361,
+          "p95": 2.1983
+        }
+      },
+      "byFamily": {
+        "alias-co-mention": {
+          "n": 10,
+          "mrrAt10": 0,
+          "hitAt1": 0,
+          "hitAt3": 0,
+          "hitAt5": 0,
+          "ndcgAt5": 0,
+          "noSeed": 0,
+          "meanChunksReturned": 2,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 1.513,
+            "p50": 1.5109,
+            "p95": 1.6106
+          }
+        },
+        "generic-relates-to": {
+          "n": 10,
+          "mrrAt10": 0,
+          "hitAt1": 0,
+          "hitAt3": 0,
+          "hitAt5": 0,
+          "ndcgAt5": 0,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 2.1081,
+            "p50": 2.091,
+            "p95": 2.2528
+          }
+        },
+        "excluded-edge": {
+          "n": 10,
+          "mrrAt10": 0,
+          "hitAt1": 0,
+          "hitAt3": 0,
+          "hitAt5": 0,
+          "ndcgAt5": 0,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 2.1225,
+            "p50": 2.1124,
+            "p95": 2.3486
+          }
+        },
+        "multi-hop-co-mention": {
+          "n": 10,
+          "mrrAt10": 0,
+          "hitAt1": 0,
+          "hitAt3": 0,
+          "hitAt5": 0,
+          "ndcgAt5": 0,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 2.0218,
+            "p50": 2.0089,
+            "p95": 2.0878
+          }
+        }
+      }
+    },
+    "chunk-only": {
+      "label": "chunk-only (chunk 节点开 / 三元组权重关)",
+      "config": {
+        "chunkNodes": true,
+        "tripleWeights": false
+      },
+      "overall": {
+        "n": 40,
+        "mrrAt10": 0.5,
+        "hitAt1": 0.5,
+        "hitAt3": 0.5,
+        "hitAt5": 0.5,
+        "ndcgAt5": 0.5,
+        "noSeed": 0,
+        "meanChunksReturned": 5,
+        "meanPprIterations": 20,
+        "meanPprChunkNodes": 260,
+        "meanRelationsFiltered": 0,
+        "meanRelationsDownweighted": 0,
+        "latencyMs": {
+          "mean": 3.1709,
+          "p50": 3.1671,
+          "p95": 3.3442
+        }
+      },
+      "byFamily": {
+        "alias-co-mention": {
+          "n": 10,
+          "mrrAt10": 1,
+          "hitAt1": 1,
+          "hitAt3": 1,
+          "hitAt5": 1,
+          "ndcgAt5": 1,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 260,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 3.1054,
+            "p50": 3.0679,
+            "p95": 3.5721
+          }
+        },
+        "generic-relates-to": {
+          "n": 10,
+          "mrrAt10": 0,
+          "hitAt1": 0,
+          "hitAt3": 0,
+          "hitAt5": 0,
+          "ndcgAt5": 0,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 260,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 3.1795,
+            "p50": 3.1747,
+            "p95": 3.3647
+          }
+        },
+        "excluded-edge": {
+          "n": 10,
+          "mrrAt10": 0,
+          "hitAt1": 0,
+          "hitAt3": 0,
+          "hitAt5": 0,
+          "ndcgAt5": 0,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 260,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 3.2229,
+            "p50": 3.2091,
+            "p95": 3.3442
+          }
+        },
+        "multi-hop-co-mention": {
+          "n": 10,
+          "mrrAt10": 1,
+          "hitAt1": 1,
+          "hitAt3": 1,
+          "hitAt5": 1,
+          "ndcgAt5": 1,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 260,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 3.1758,
+            "p50": 3.1641,
+            "p95": 3.2915
+          }
+        }
+      }
+    },
+    "triple-only": {
+      "label": "triple-only (chunk 节点关 / 三元组权重开)",
+      "config": {
+        "chunkNodes": false,
+        "tripleWeights": true
+      },
+      "overall": {
+        "n": 40,
+        "mrrAt10": 0.5,
+        "hitAt1": 0.5,
+        "hitAt3": 0.5,
+        "hitAt5": 0.5,
+        "ndcgAt5": 0.5,
+        "noSeed": 0,
+        "meanChunksReturned": 4.25,
+        "meanPprIterations": 20,
+        "meanPprChunkNodes": 0,
+        "meanRelationsFiltered": 30,
+        "meanRelationsDownweighted": 30,
+        "latencyMs": {
+          "mean": 1.9284,
+          "p50": 2.0094,
+          "p95": 2.2728
+        }
+      },
+      "byFamily": {
+        "alias-co-mention": {
+          "n": 10,
+          "mrrAt10": 0,
+          "hitAt1": 0,
+          "hitAt3": 0,
+          "hitAt5": 0,
+          "ndcgAt5": 0,
+          "noSeed": 0,
+          "meanChunksReturned": 2,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 30,
+          "meanRelationsDownweighted": 30,
+          "latencyMs": {
+            "mean": 1.4617,
+            "p50": 1.4003,
+            "p95": 1.784
+          }
+        },
+        "generic-relates-to": {
+          "n": 10,
+          "mrrAt10": 1,
+          "hitAt1": 1,
+          "hitAt3": 1,
+          "hitAt5": 1,
+          "ndcgAt5": 1,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 30,
+          "meanRelationsDownweighted": 30,
+          "latencyMs": {
+            "mean": 2.0707,
+            "p50": 2.0159,
+            "p95": 2.3164
+          }
+        },
+        "excluded-edge": {
+          "n": 10,
+          "mrrAt10": 1,
+          "hitAt1": 1,
+          "hitAt3": 1,
+          "hitAt5": 1,
+          "ndcgAt5": 1,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 30,
+          "meanRelationsDownweighted": 30,
+          "latencyMs": {
+            "mean": 2.181,
+            "p50": 2.0933,
+            "p95": 2.8049
+          }
+        },
+        "multi-hop-co-mention": {
+          "n": 10,
+          "mrrAt10": 0,
+          "hitAt1": 0,
+          "hitAt3": 0,
+          "hitAt5": 0,
+          "ndcgAt5": 0,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 30,
+          "meanRelationsDownweighted": 30,
+          "latencyMs": {
+            "mean": 2.0003,
+            "p50": 1.9932,
+            "p95": 2.1163
+          }
+        }
+      }
+    },
+    "full": {
+      "label": "full (chunk 节点开 / 三元组权重开；当前默认)",
+      "config": {
+        "chunkNodes": true,
+        "tripleWeights": true
+      },
+      "overall": {
+        "n": 40,
+        "mrrAt10": 1,
+        "hitAt1": 1,
+        "hitAt3": 1,
+        "hitAt5": 1,
+        "ndcgAt5": 1,
+        "noSeed": 0,
+        "meanChunksReturned": 5,
+        "meanPprIterations": 20,
+        "meanPprChunkNodes": 260,
+        "meanRelationsFiltered": 30,
+        "meanRelationsDownweighted": 30,
+        "latencyMs": {
+          "mean": 3.1603,
+          "p50": 3.1514,
+          "p95": 3.3488
+        }
+      },
+      "byFamily": {
+        "alias-co-mention": {
+          "n": 10,
+          "mrrAt10": 1,
+          "hitAt1": 1,
+          "hitAt3": 1,
+          "hitAt5": 1,
+          "ndcgAt5": 1,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 260,
+          "meanRelationsFiltered": 30,
+          "meanRelationsDownweighted": 30,
+          "latencyMs": {
+            "mean": 3.1025,
+            "p50": 3.0896,
+            "p95": 3.2217
+          }
+        },
+        "generic-relates-to": {
+          "n": 10,
+          "mrrAt10": 1,
+          "hitAt1": 1,
+          "hitAt3": 1,
+          "hitAt5": 1,
+          "ndcgAt5": 1,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 260,
+          "meanRelationsFiltered": 30,
+          "meanRelationsDownweighted": 30,
+          "latencyMs": {
+            "mean": 3.2236,
+            "p50": 3.1638,
+            "p95": 3.6058
+          }
+        },
+        "excluded-edge": {
+          "n": 10,
+          "mrrAt10": 1,
+          "hitAt1": 1,
+          "hitAt3": 1,
+          "hitAt5": 1,
+          "ndcgAt5": 1,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 260,
+          "meanRelationsFiltered": 30,
+          "meanRelationsDownweighted": 30,
+          "latencyMs": {
+            "mean": 3.1833,
+            "p50": 3.1564,
+            "p95": 3.356
+          }
+        },
+        "multi-hop-co-mention": {
+          "n": 10,
+          "mrrAt10": 1,
+          "hitAt1": 1,
+          "hitAt3": 1,
+          "hitAt5": 1,
+          "ndcgAt5": 1,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 260,
+          "meanRelationsFiltered": 30,
+          "meanRelationsDownweighted": 30,
+          "latencyMs": {
+            "mean": 3.1316,
+            "p50": 3.1289,
+            "p95": 3.1974
+          }
+        }
+      }
+    }
+  },
+  "contrasts": {
+    "full - legacy": {
+      "a": "full",
+      "b": "legacy",
+      "mrrAt10Diff": 1,
+      "mrrAt10CI95": [
+        1,
+        1
+      ],
+      "hitAt5Diff": 1,
+      "hitAt5CI95": [
+        1,
+        1
+      ],
+      "perQuery": {
+        "wins": 40,
+        "ties": 0,
+        "losses": 0
+      },
+      "byFamilyMrrAt10Diff": {
+        "alias-co-mention": 1,
+        "generic-relates-to": 1,
+        "excluded-edge": 1,
+        "multi-hop-co-mention": 1
+      }
+    },
+    "chunk-only - legacy": {
+      "a": "chunk-only",
+      "b": "legacy",
+      "mrrAt10Diff": 0.5,
+      "mrrAt10CI95": [
+        0.35,
+        0.65
+      ],
+      "hitAt5Diff": 0.5,
+      "hitAt5CI95": [
+        0.35,
+        0.65
+      ],
+      "perQuery": {
+        "wins": 20,
+        "ties": 20,
+        "losses": 0
+      },
+      "byFamilyMrrAt10Diff": {
+        "alias-co-mention": 1,
+        "generic-relates-to": 0,
+        "excluded-edge": 0,
+        "multi-hop-co-mention": 1
+      }
+    },
+    "triple-only - legacy": {
+      "a": "triple-only",
+      "b": "legacy",
+      "mrrAt10Diff": 0.5,
+      "mrrAt10CI95": [
+        0.35,
+        0.65
+      ],
+      "hitAt5Diff": 0.5,
+      "hitAt5CI95": [
+        0.35,
+        0.65
+      ],
+      "perQuery": {
+        "wins": 20,
+        "ties": 20,
+        "losses": 0
+      },
+      "byFamilyMrrAt10Diff": {
+        "alias-co-mention": 0,
+        "generic-relates-to": 1,
+        "excluded-edge": 1,
+        "multi-hop-co-mention": 0
+      }
+    },
+    "full - chunk-only": {
+      "a": "full",
+      "b": "chunk-only",
+      "mrrAt10Diff": 0.5,
+      "mrrAt10CI95": [
+        0.35,
+        0.65
+      ],
+      "hitAt5Diff": 0.5,
+      "hitAt5CI95": [
+        0.35,
+        0.65
+      ],
+      "perQuery": {
+        "wins": 20,
+        "ties": 20,
+        "losses": 0
+      },
+      "byFamilyMrrAt10Diff": {
+        "alias-co-mention": 0,
+        "generic-relates-to": 1,
+        "excluded-edge": 1,
+        "multi-hop-co-mention": 0
+      }
+    },
+    "full - triple-only": {
+      "a": "full",
+      "b": "triple-only",
+      "mrrAt10Diff": 0.5,
+      "mrrAt10CI95": [
+        0.35,
+        0.65
+      ],
+      "hitAt5Diff": 0.5,
+      "hitAt5CI95": [
+        0.35,
+        0.65
+      ],
+      "perQuery": {
+        "wins": 20,
+        "ties": 20,
+        "losses": 0
+      },
+      "byFamilyMrrAt10Diff": {
+        "alias-co-mention": 1,
+        "generic-relates-to": 0,
+        "excluded-edge": 0,
+        "multi-hop-co-mention": 1
+      }
+    }
+  },
+  "queries": [
+    {
+      "id": "alias-01",
+      "family": "alias-co-mention",
+      "question": "hiddenalias01",
+      "gold": "f1-gold-01.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "generic-01",
+      "family": "generic-relates-to",
+      "question": "NoiseSeed01",
+      "gold": "f2-gold-01.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "excluded-01",
+      "family": "excluded-edge",
+      "question": "ExcludeSeed01",
+      "gold": "f3-gold-01.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "multihop-01",
+      "family": "multi-hop-co-mention",
+      "question": "HopSeed01",
+      "gold": "f4-gold-01.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "alias-02",
+      "family": "alias-co-mention",
+      "question": "hiddenalias02",
+      "gold": "f1-gold-02.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "generic-02",
+      "family": "generic-relates-to",
+      "question": "NoiseSeed02",
+      "gold": "f2-gold-02.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "excluded-02",
+      "family": "excluded-edge",
+      "question": "ExcludeSeed02",
+      "gold": "f3-gold-02.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "multihop-02",
+      "family": "multi-hop-co-mention",
+      "question": "HopSeed02",
+      "gold": "f4-gold-02.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "alias-03",
+      "family": "alias-co-mention",
+      "question": "hiddenalias03",
+      "gold": "f1-gold-03.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "generic-03",
+      "family": "generic-relates-to",
+      "question": "NoiseSeed03",
+      "gold": "f2-gold-03.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "excluded-03",
+      "family": "excluded-edge",
+      "question": "ExcludeSeed03",
+      "gold": "f3-gold-03.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "multihop-03",
+      "family": "multi-hop-co-mention",
+      "question": "HopSeed03",
+      "gold": "f4-gold-03.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "alias-04",
+      "family": "alias-co-mention",
+      "question": "hiddenalias04",
+      "gold": "f1-gold-04.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "generic-04",
+      "family": "generic-relates-to",
+      "question": "NoiseSeed04",
+      "gold": "f2-gold-04.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "excluded-04",
+      "family": "excluded-edge",
+      "question": "ExcludeSeed04",
+      "gold": "f3-gold-04.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "multihop-04",
+      "family": "multi-hop-co-mention",
+      "question": "HopSeed04",
+      "gold": "f4-gold-04.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "alias-05",
+      "family": "alias-co-mention",
+      "question": "hiddenalias05",
+      "gold": "f1-gold-05.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "generic-05",
+      "family": "generic-relates-to",
+      "question": "NoiseSeed05",
+      "gold": "f2-gold-05.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "excluded-05",
+      "family": "excluded-edge",
+      "question": "ExcludeSeed05",
+      "gold": "f3-gold-05.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "multihop-05",
+      "family": "multi-hop-co-mention",
+      "question": "HopSeed05",
+      "gold": "f4-gold-05.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "alias-06",
+      "family": "alias-co-mention",
+      "question": "hiddenalias06",
+      "gold": "f1-gold-06.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "generic-06",
+      "family": "generic-relates-to",
+      "question": "NoiseSeed06",
+      "gold": "f2-gold-06.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "excluded-06",
+      "family": "excluded-edge",
+      "question": "ExcludeSeed06",
+      "gold": "f3-gold-06.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "multihop-06",
+      "family": "multi-hop-co-mention",
+      "question": "HopSeed06",
+      "gold": "f4-gold-06.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "alias-07",
+      "family": "alias-co-mention",
+      "question": "hiddenalias07",
+      "gold": "f1-gold-07.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "generic-07",
+      "family": "generic-relates-to",
+      "question": "NoiseSeed07",
+      "gold": "f2-gold-07.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "excluded-07",
+      "family": "excluded-edge",
+      "question": "ExcludeSeed07",
+      "gold": "f3-gold-07.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "multihop-07",
+      "family": "multi-hop-co-mention",
+      "question": "HopSeed07",
+      "gold": "f4-gold-07.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "alias-08",
+      "family": "alias-co-mention",
+      "question": "hiddenalias08",
+      "gold": "f1-gold-08.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "generic-08",
+      "family": "generic-relates-to",
+      "question": "NoiseSeed08",
+      "gold": "f2-gold-08.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "excluded-08",
+      "family": "excluded-edge",
+      "question": "ExcludeSeed08",
+      "gold": "f3-gold-08.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "multihop-08",
+      "family": "multi-hop-co-mention",
+      "question": "HopSeed08",
+      "gold": "f4-gold-08.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "alias-09",
+      "family": "alias-co-mention",
+      "question": "hiddenalias09",
+      "gold": "f1-gold-09.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "generic-09",
+      "family": "generic-relates-to",
+      "question": "NoiseSeed09",
+      "gold": "f2-gold-09.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "excluded-09",
+      "family": "excluded-edge",
+      "question": "ExcludeSeed09",
+      "gold": "f3-gold-09.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "multihop-09",
+      "family": "multi-hop-co-mention",
+      "question": "HopSeed09",
+      "gold": "f4-gold-09.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "alias-10",
+      "family": "alias-co-mention",
+      "question": "hiddenalias10",
+      "gold": "f1-gold-10.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 2,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "generic-10",
+      "family": "generic-relates-to",
+      "question": "NoiseSeed10",
+      "gold": "f2-gold-10.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "excluded-10",
+      "family": "excluded-edge",
+      "question": "ExcludeSeed10",
+      "gold": "f3-gold-10.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    },
+    {
+      "id": "multihop-10",
+      "family": "multi-hop-co-mention",
+      "question": "HopSeed10",
+      "gold": "f4-gold-10.md",
+      "results": {
+        "legacy": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "rank": null,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        }
+      }
+    }
+  ]
+}

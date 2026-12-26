@@ -34,7 +34,7 @@ interface GraphFile {
   version: number; description: string; entities: GraphEntitySpec[]; typedRelations: TypedRelationSpec[]
   cooccurrence: { type: string; confidence: number; maxEntitiesPerChunk: number; maxPairsPerChunk: number; minSharedChunks: number }
 }
-interface Arm { id: 'legacy' | 'chunk-only' | 'triple-only' | 'full'; chunkNodes: boolean; tripleWeights: boolean }
+interface Arm { id: 'legacy' | 'chunk-only' | 'triple-only' | 'full-append' | 'full'; chunkNodes: boolean; tripleWeights: boolean; fusion: 'rrf' | 'append' }
 interface StoredChunk {
   key: string; relPath: string; sourceId: number; chunkId: number; chunk: ChunkResult
 }
@@ -42,13 +42,16 @@ interface EntityMention { specIndex: number; start: number; end: number }
 
 const BUCKETS = ['direct', 'paraphrase', 'multi_chunk'] as const
 const ARMS: readonly Arm[] = [
-  { id: 'legacy', chunkNodes: false, tripleWeights: false },
-  { id: 'chunk-only', chunkNodes: true, tripleWeights: false },
-  { id: 'triple-only', chunkNodes: false, tripleWeights: true },
-  { id: 'full', chunkNodes: true, tripleWeights: true },
+  { id: 'legacy', chunkNodes: false, tripleWeights: false, fusion: 'append' },
+  { id: 'chunk-only', chunkNodes: true, tripleWeights: false, fusion: 'append' },
+  { id: 'triple-only', chunkNodes: false, tripleWeights: true, fusion: 'append' },
+  { id: 'full-append', chunkNodes: true, tripleWeights: true, fusion: 'append' },
+  { id: 'full', chunkNodes: true, tripleWeights: true, fusion: 'rrf' },
 ]
 const CONTRASTS: readonly { name: string; a: Arm['id']; b: Arm['id'] }[] = [
   { name: 'full - legacy', a: 'full', b: 'legacy' },
+  { name: 'full - full-append', a: 'full', b: 'full-append' },
+  { name: 'full-append - legacy', a: 'full-append', b: 'legacy' },
   { name: 'chunk-only - legacy', a: 'chunk-only', b: 'legacy' },
   { name: 'triple-only - legacy', a: 'triple-only', b: 'legacy' },
   { name: 'full - chunk-only', a: 'full', b: 'chunk-only' },
@@ -286,7 +289,7 @@ function runOne(store: SqliteGraphStore, q: GoldQuery, arm: Arm): QueryRun {
   }
   let pack
   try {
-    pack = searchLocal(store, q.question, { ...BASE_OPTIONS, ppr: { chunkNodes: arm.chunkNodes, tripleWeights: arm.tripleWeights } })
+    pack = searchLocal(store, q.question, { ...BASE_OPTIONS, chunkFusion: arm.fusion, ppr: { chunkNodes: arm.chunkNodes, tripleWeights: arm.tripleWeights } })
   } catch (e) {
     if (e instanceof GraphRagError && e.code === 'NO_SEED') return { ...base, abstained: true }
     throw e
@@ -383,7 +386,7 @@ function main(): void {
       const neg = queries.filter(q => !q.answerable).map(q => m.get(q.id)!)
       const allLats = queries.map(q => latency[arm.id]!.get(q.id)!).sort((a, b) => a - b)
       armsOut[arm.id] = {
-        config: { chunkNodes: arm.chunkNodes, tripleWeights: arm.tripleWeights },
+        config: { chunkNodes: arm.chunkNodes, tripleWeights: arm.tripleWeights, chunkFusion: arm.fusion },
         answerable: summarizeAnswerable(rows, latency[arm.id]!, positiveIds),
         byBucket,
         negative: {
@@ -430,7 +433,7 @@ function main(): void {
       },
       graph: { kind: 'deterministic-curated-glossary+cooccurrence+typed (not LLM-extracted)', file: 'tests/eval/retrieval/real-graph.json', sha256: sha256(readFileSync(GRAPH_FILE, 'utf8')), ...graphStats },
       gold: { file: 'tests/eval/retrieval/real-gold.json', sha256: sha256(readFileSync(GOLD_FILE, 'utf8')), total: queries.length, answerable: positiveIds.length, negative: negativeIds.length, buckets: { direct: 10, paraphrase: 8, multi_chunk: 6 } },
-      options: { ...BASE_OPTIONS, arms: ARMS.map(a => ({ id: a.id, chunkNodes: a.chunkNodes, tripleWeights: a.tripleWeights })) },
+      options: { ...BASE_OPTIONS, arms: ARMS.map(a => ({ id: a.id, chunkNodes: a.chunkNodes, tripleWeights: a.tripleWeights, chunkFusion: a.fusion })) },
       arms: armsOut,
       contrasts: contrastsOut,
       queries: queries.map(q => ({

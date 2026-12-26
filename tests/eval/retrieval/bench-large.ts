@@ -193,7 +193,7 @@ function main(): void {
           for (let w = 0; w < warmup; w++) for (const q of queries) {
             try { searchLocal(built.store, q.question, { ...EDGE_OPTIONS, ppr: { chunkNodes: arm.chunkNodes, tripleWeights: arm.tripleWeights } }) } catch (e) { throw new Error('warmup failed: ' + q.id + ' ' + String(e)) }
           }
-          const perQuery: { id: string; ms: number; iterations: number; chunkNodes: number; chunksReturned: number }[] = []
+          const perQuery: { id: string; ms: number; iterations: number; chunkNodes: number; chunkNodesSkipped: boolean; chunksReturned: number }[] = []
           for (let qi = 0; qi < queries.length; qi++) {
             const q = queries[qi]!
             // rotate arm order by query
@@ -205,11 +205,11 @@ function main(): void {
             for (let r = 0; r < reps; r++) last = searchLocal(built.store, q.question, { ...EDGE_OPTIONS, ppr: { chunkNodes: arm.chunkNodes, tripleWeights: arm.tripleWeights } })
             const ms = (performance.now() - t0) / reps
             assert.ok(last !== undefined)
-            perQuery.push({ id: q.id, ms: round(ms, 3), iterations: last.meta.pprIterations ?? 0, chunkNodes: last.meta.pprChunkNodes ?? 0, chunksReturned: last.chunks.length })
+            perQuery.push({ id: q.id, ms: round(ms, 3), iterations: last.meta.pprIterations ?? 0, chunkNodes: last.meta.pprChunkNodes ?? 0, chunkNodesSkipped: last.meta.pprChunkNodesSkipped === true, chunksReturned: last.chunks.length })
           }
           const msValues = perQuery.map(x => x.ms).sort((a, b) => a - b)
           armResults[arm.id] = {
-            config: { chunkNodes: arm.chunkNodes, tripleWeights: arm.tripleWeights },
+            config: { chunkNodes: arm.chunkNodes, tripleWeights: arm.tripleWeights, chunkFusion: 'rrf', maxChunkNodesDefault: 5000 },
             latencyMs: { mean: round(mean(msValues), 3), p50: round(percentile(msValues, 0.5), 3), p95: round(percentile(msValues, 0.95), 3) },
             perQuery,
           }

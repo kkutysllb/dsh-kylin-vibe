@@ -53,6 +53,40 @@ describe('runLpa', () => {
   })
 })
 
+describe('v0.3 检索融合与规模保护', () => {
+  test('maxChunkNodes 超限自动跳过 chunk 节点；默认 RRF 与 append 可切换', () => {
+    const s = new SqliteGraphStore(':memory:')
+    try {
+      const mk = (path: string, text: string, names: string[]) => {
+        const src = s.upsertSource({ path, absPath: '/ws/' + path, contentHash: path, sizeBytes: text.length, mtimeMs: 1 })
+        s.replaceChunks(src.id, [{ ordinal: 0, startLine: 1, endLine: 1, startCol: 0, endCol: text.length, text, tokenEst: 8 }])
+        const cid = s.getChunks(src.id)[0]!.id
+        s.applyExtraction({
+          sourceId: src.id, chunkId: cid,
+          entities: names.map(n => ({ normName: n.toLowerCase(), name: n, type: 'module' as const, description: null, confidence: 0.8 })),
+          relations: names.length >= 2 ? [{ srcNorm: names[1]!.toLowerCase(), dstNorm: names[0]!.toLowerCase(), type: 'uses', description: null, confidence: 0.8 }] : [],
+          mentions: computeMentions(text, names),
+        })
+      }
+      mk('a.md', 'AlphaGate 是入口网关', ['AlphaGate'])
+      mk('b.md', 'BetaCore 调用 AlphaGate', ['BetaCore', 'AlphaGate'])
+      const def = searchLocal(s, 'AlphaGate', { chunkLimit: 3 })
+      assert.equal(def.meta.chunkFusion, 'rrf')
+      assert.equal(def.meta.pprChunkNodesSkipped, false)
+      assert.ok((def.meta.pprChunkNodes ?? 0) >= 1)
+      const app = searchLocal(s, 'AlphaGate', { chunkLimit: 3, chunkFusion: 'append' })
+      assert.equal(app.meta.chunkFusion, 'append')
+      const skipped = searchLocal(s, 'AlphaGate', { chunkLimit: 3, ppr: { maxChunkNodes: 1 } })
+      assert.equal(skipped.meta.pprChunkNodesSkipped, true)
+      assert.equal(skipped.meta.pprChunkNodes, 0)
+      const noChunk = searchLocal(s, 'AlphaGate', { chunkLimit: 3, ppr: { chunkNodes: false } })
+      assert.equal(noChunk.meta.pprChunkNodesSkipped, false)
+      assert.equal(noChunk.meta.pprChunkNodes, 0)
+      assert.equal(skipped.meta.pprIterations, noChunk.meta.pprIterations)
+    } finally { s.close() }
+  })
+})
+
 // ── PPR ──────────────────────────────────────────────────────────────────────
 
 describe('runPpr', () => {

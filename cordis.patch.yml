@@ -14,6 +14,7 @@
         # chunk: { overlapTokens: 100 }   # 相邻块重叠 token（0 关闭）
         # codeExtract: hybrid              # v0.2：代码文件抽取策略 llm | hybrid（默认，确定性结构边+LLM）| deterministic（仅确定性，省 LLM）
         # proactiveMode: evidence          # 自动预检初始档位（无已保存 proactive.json 时）：evidence 默认（0307 复验后拍板）| off 关闭 | hint 轻量提示；已保存设置/单库关闭优先
+        # retrieval: { chunkFusion: rrf, chunkNodes: true, maxChunkNodes: 5000, tripleWeights: true }  # 检索融合/段落节点/规模上限/三元组权重（缺省即此；旧行为 append+chunkNodes:false 仅对照）
         # dataDir: '/abs/path'                     # 缺省 $DSH_HOME/graphrag → ~/.dsh/graphrag
     - id: graphrag-rpc
       name: 'dsh-kylin-vibe/rpc'

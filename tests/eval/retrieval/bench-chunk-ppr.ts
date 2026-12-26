@@ -34,20 +34,22 @@ interface QueryCase {
 }
 
 interface Arm {
-  readonly id: 'legacy' | 'chunk-only' | 'triple-only' | 'full'
+  readonly id: 'legacy' | 'chunk-only' | 'triple-only' | 'full-append' | 'full'
   readonly label: string
   readonly chunkNodes: boolean
   readonly tripleWeights: boolean
+  readonly fusion: 'rrf' | 'append'
 }
 
 const FAMILIES: readonly Family[] = ['alias-co-mention', 'generic-relates-to', 'excluded-edge', 'multi-hop-co-mention']
 const PER_FAMILY = 10
 const BASE_OPTIONS: LocalOptions = { topK: 15, chunkLimit: 5, chunkPerEntity: 2, maxTokens: 120_000 }
 const ARMS: readonly Arm[] = [
-  { id: 'legacy', label: 'legacy (实体图 PPR；无 chunk 节点 / 无三元组权重)', chunkNodes: false, tripleWeights: false },
-  { id: 'chunk-only', label: 'chunk-only (chunk 节点开 / 三元组权重关)', chunkNodes: true, tripleWeights: false },
-  { id: 'triple-only', label: 'triple-only (chunk 节点关 / 三元组权重开)', chunkNodes: false, tripleWeights: true },
-  { id: 'full', label: 'full (chunk 节点开 / 三元组权重开；当前默认)', chunkNodes: true, tripleWeights: true },
+  { id: 'legacy', label: 'legacy (实体图 PPR；无 chunk 节点 / 无三元组权重；append)', chunkNodes: false, tripleWeights: false, fusion: 'append' },
+  { id: 'chunk-only', label: 'chunk-only (chunk 节点开 / 三元组权重关；append)', chunkNodes: true, tripleWeights: false, fusion: 'append' },
+  { id: 'triple-only', label: 'triple-only (chunk 节点关 / 三元组权重开；append)', chunkNodes: false, tripleWeights: true, fusion: 'append' },
+  { id: 'full-append', label: 'full-append (chunk 节点开 / 三元组权重开；旧 append 融合)', chunkNodes: true, tripleWeights: true, fusion: 'append' },
+  { id: 'full', label: 'full (chunk 节点开 / 三元组权重开；RRF 融合；当前默认)', chunkNodes: true, tripleWeights: true, fusion: 'rrf' },
 ]
 const CONTRASTS: readonly { name: string; a: Arm['id']; b: Arm['id'] }[] = [
   { name: 'full - legacy', a: 'full', b: 'legacy' },
@@ -55,6 +57,8 @@ const CONTRASTS: readonly { name: string; a: Arm['id']; b: Arm['id'] }[] = [
   { name: 'triple-only - legacy', a: 'triple-only', b: 'legacy' },
   { name: 'full - chunk-only', a: 'full', b: 'chunk-only' },
   { name: 'full - triple-only', a: 'full', b: 'triple-only' },
+  { name: 'full - full-append', a: 'full', b: 'full-append' },
+  { name: 'full-append - legacy', a: 'full-append', b: 'legacy' },
 ]
 const BOOTSTRAP_SEED = 20261226
 const BOOTSTRAP_RESAMPLES = 2000
@@ -231,6 +235,7 @@ function runOne(store: SqliteGraphStore, q: QueryCase, arm: Arm): RunDetail {
   try {
     const pack = searchLocal(store, q.question, {
       ...BASE_OPTIONS,
+      chunkFusion: arm.fusion,
       ppr: { chunkNodes: arm.chunkNodes, tripleWeights: arm.tripleWeights },
     })
     const idx = pack.chunks.findIndex(c => c.path === q.gold)
@@ -427,7 +432,7 @@ function main(): void {
         kind: 'synthetic-controlled-deterministic', queries: queries.length, families: FAMILIES,
         sourceDocs: docs.length, ...counts, buildMs: fixture.buildMs, sha256: fixtureHash,
       },
-      options: { ...BASE_OPTIONS, arms: ARMS.map(a => ({ id: a.id, chunkNodes: a.chunkNodes, tripleWeights: a.tripleWeights })) },
+      options: { ...BASE_OPTIONS, arms: ARMS.map(a => ({ id: a.id, chunkNodes: a.chunkNodes, tripleWeights: a.tripleWeights, chunkFusion: a.fusion })) },
       arms: armsOut,
       contrasts: contrastsOut,
       queries: queryOut,

@@ -1,0 +1,3442 @@
+{
+  "benchmark": "real-corpus-chunk-gold-v1",
+  "generatedAt": "2026-12-26T05:27:06.946Z",
+  "environment": {
+    "node": "v24.24.0",
+    "platform": "darwin",
+    "release": "27.3.0",
+    "arch": "arm64",
+    "cpu": [
+      "Apple M4 Max"
+    ],
+    "cores": 16
+  },
+  "protocol": {
+    "path": "tests/eval/retrieval/PROTOCOL-REAL.md",
+    "primaryMetrics": [
+      "MRR@10",
+      "Recall@5"
+    ],
+    "bootstrapResamples": 2000,
+    "bootstrapSeed": 20261226,
+    "latency": {
+      "warmup": 2,
+      "reps": 20
+    }
+  },
+  "corpus": {
+    "kind": "frozen-real-repo-docs",
+    "dir": "tests/eval/retrieval/corpus-real",
+    "files": 26,
+    "bytes": 434291,
+    "chunks": 113,
+    "manifestSha": "c8922332f4b4a7bde53afe387619e16115d01be02af99dbbb25d732212d21417",
+    "fixtureSha": "03ccbd3b7bb324a2682b6772fa785b9febbcfc5cc729803167b656050a192222",
+    "manifest": [
+      {
+        "path": "docs/01-tech/0101-生态调研与竞品分析.md",
+        "bytes": 9335,
+        "sha256": "55765f2f52d6e0bb3dc75364a39a42cbdb077705dd71cfd650df3b89112c7a11"
+      },
+      {
+        "path": "docs/01-tech/0102-GraphRAG技术原理与检索策略.md",
+        "bytes": 7544,
+        "sha256": "92df18d5e0249c4c464fbe9bda6abf77f4899f8680e910e903c3d2fe2e7d7697"
+      },
+      {
+        "path": "docs/01-tech/0103-双引擎兼容性研究.md",
+        "bytes": 7970,
+        "sha256": "4c5df01b2d4876dd64e4b4cff0355c4acb9f227f37fad3da674bb691d516357f"
+      },
+      {
+        "path": "docs/01-tech/0104-技术选型决策记录.md",
+        "bytes": 8209,
+        "sha256": "e09700e9a2c594fe0f4b9ce5d098d51ac28a9061ed35c468997903ae6f102e98"
+      },
+      {
+        "path": "docs/01-tech/0105-全网知识图谱与知识库插件调研.md",
+        "bytes": 62566,
+        "sha256": "0c2d1aa8dad8fb3dc44071b19a3a25f6981298d96ae2288f7cdfb436a0446f5d"
+      },
+      {
+        "path": "docs/02-design/0201-总体架构设计.md",
+        "bytes": 14048,
+        "sha256": "83528bdf4cd871997fe4e95dd6c401df02fbae638942fa320db5c37eeb96b50a"
+      },
+      {
+        "path": "docs/02-design/0202-数据模型与存储设计.md",
+        "bytes": 11306,
+        "sha256": "da82173fe14c4b0e8cbfa79c570903415d552c319b7daef710a975289daac63f"
+      },
+      {
+        "path": "docs/02-design/0203-核心引擎管线设计.md",
+        "bytes": 11422,
+        "sha256": "11a6a971f168af447e0d1f4b9c760b4d569e0f054fa3695280b96ff90a15a00e"
+      },
+      {
+        "path": "docs/02-design/0204-Agent工具契约设计.md",
+        "bytes": 13691,
+        "sha256": "f398c1ce02cdc5f6d7584a752ba3ecfe0e31a380a885a75336e69d58ba0f29d9"
+      },
+      {
+        "path": "docs/02-design/0205-双引擎适配与分发设计.md",
+        "bytes": 7873,
+        "sha256": "71a50fc64232d26ae6a2f130cdb4c864e1357cfd5a9202f14f50e5430c7444d4"
+      },
+      {
+        "path": "docs/02-design/0206-评测体系设计.md",
+        "bytes": 8391,
+        "sha256": "26e89d2ed8376ba654f17b5cfad8f9614c705af1cdecab24b26820ee821eb21e"
+      },
+      {
+        "path": "docs/02-design/0207-用户入口与多知识库设计.md",
+        "bytes": 7730,
+        "sha256": "f87d6a11a3a0dcf9acfd15e257d94548a097504d694593af069f03c8910a1adf"
+      },
+      {
+        "path": "docs/03-plan/0301-实施计划.md",
+        "bytes": 68444,
+        "sha256": "4edd945d041326e5823593fcca52a8e5b19e516c000870aea965b09ee8fc3425"
+      },
+      {
+        "path": "docs/03-plan/0302-现状分析与修复计划.md",
+        "bytes": 19540,
+        "sha256": "9a9028fea4dbd894aec675955f29a65ed1eeac1176084f18615bcc2c6af8faf4"
+      },
+      {
+        "path": "docs/03-plan/0303-v0.2实施记录与验收.md",
+        "bytes": 21069,
+        "sha256": "b2b55dc5a267d35b5edfc676434d09d3d1fd548ec77ccc2964415f88fc293125"
+      },
+      {
+        "path": "docs/03-plan/0304-v0.2主动预检评测报告.md",
+        "bytes": 29620,
+        "sha256": "cd2601b3ccbd7ff5f2e3a34ecbad3efb8c73df7d8d77e0b15d5089ce4b8d8600"
+      },
+      {
+        "path": "docs/03-plan/0305-新文案复测报告.md",
+        "bytes": 19778,
+        "sha256": "e652c169242fdd91cedb0724500af1c3d5571e5c983ecf3ff1e30cc648dcfa15"
+      },
+      {
+        "path": "docs/03-plan/0306-lighter-evidence复测报告.md",
+        "bytes": 13450,
+        "sha256": "5471796369d53a26b4c321f40903aa2064fbed653276c087a577cfe9f14eabb1"
+      },
+      {
+        "path": "docs/03-plan/0307-默认evidence三场景复验报告.md",
+        "bytes": 16299,
+        "sha256": "d9bfedd1538864c7caf6dfbec69ee61b2c95e52b276bc75b029aed5023ddd563"
+      },
+      {
+        "path": "docs/03-plan/0308-默认evidence实施记录.md",
+        "bytes": 6631,
+        "sha256": "f83f5004f1bc1b0ddcb06a502056b3061c8e8ea42fb4b62b1e77781034effb7f"
+      },
+      {
+        "path": "docs/03-plan/0309-P1P2第一切片-来源lineage与知识缺口.md",
+        "bytes": 10122,
+        "sha256": "38b9d7d43face1dc773c4782ee0961902fcff8a251629a9776624e164715bbe5"
+      },
+      {
+        "path": "docs/03-plan/0310-P1P2第二切片-OKF-Markdown只读导出.md",
+        "bytes": 9748,
+        "sha256": "e456c1ea80f0b7588d60530cc99ab1227eb0a4cda7ed5cc1a0b9ccb2805e56c8"
+      },
+      {
+        "path": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md",
+        "bytes": 11105,
+        "sha256": "f87ccb435a547bd6d4908219ed3f8adc6355f6f2acdd559bcb67c3734d840a20"
+      },
+      {
+        "path": "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md",
+        "bytes": 8220,
+        "sha256": "7706b03f84e1df58a5aa07221f47924e56c243d7dedfa74b43398017b6abad16"
+      },
+      {
+        "path": "README.md",
+        "bytes": 18825,
+        "sha256": "302b2a91c6fd735e618e633f7306b27f65f4780d6fe0e9e1cfaf3b90b1b682b0"
+      },
+      {
+        "path": "release/v0.2.0.md",
+        "bytes": 11355,
+        "sha256": "7f0e507b8326a6aeda8fee4a82bc798565ea947e9e6489aa8e3afefc43ab1ad9"
+      }
+    ]
+  },
+  "graph": {
+    "kind": "deterministic-curated-glossary+cooccurrence+typed (not LLM-extracted)",
+    "file": "tests/eval/retrieval/real-graph.json",
+    "sha256": "57857896c61501b48815445a6d4a3bcab2bc706bff705da10c0d4b5da9bafff0",
+    "chunks": 113,
+    "entities": 29,
+    "relations": 181,
+    "mentions": 851,
+    "relationTypes": {
+      "relates_to": 157,
+      "uses": 17,
+      "defines": 3,
+      "calls": 4
+    },
+    "typedRelationsApplied": 28,
+    "cooccurrencePairsApplied": 153,
+    "cooccurrenceEdgesApplied": 1086,
+    "entityMentionChunks": [
+      90,
+      54,
+      15,
+      35,
+      29,
+      13,
+      74,
+      64,
+      30,
+      13,
+      35,
+      16,
+      16,
+      14,
+      41,
+      38,
+      61,
+      20,
+      30,
+      22,
+      34,
+      18,
+      13,
+      8,
+      2,
+      28,
+      14,
+      11,
+      13
+    ],
+    "bucketCounts": {
+      "direct": 10,
+      "paraphrase": 8,
+      "multi_chunk": 6,
+      "negative": 6
+    },
+    "buildMs": 165.42
+  },
+  "gold": {
+    "file": "tests/eval/retrieval/real-gold.json",
+    "sha256": "b68912a0a1927d21f6b05e9e7c37896f000a39a9be0a034a1a57413f615bfd05",
+    "total": 30,
+    "answerable": 24,
+    "negative": 6,
+    "buckets": {
+      "direct": 10,
+      "paraphrase": 8,
+      "multi_chunk": 6
+    }
+  },
+  "options": {
+    "topK": 15,
+    "chunkLimit": 5,
+    "chunkPerEntity": 2,
+    "maxTokens": 120000,
+    "arms": [
+      {
+        "id": "legacy",
+        "chunkNodes": false,
+        "tripleWeights": false
+      },
+      {
+        "id": "chunk-only",
+        "chunkNodes": true,
+        "tripleWeights": false
+      },
+      {
+        "id": "triple-only",
+        "chunkNodes": false,
+        "tripleWeights": true
+      },
+      {
+        "id": "full",
+        "chunkNodes": true,
+        "tripleWeights": true
+      }
+    ]
+  },
+  "arms": {
+    "legacy": {
+      "config": {
+        "chunkNodes": false,
+        "tripleWeights": false
+      },
+      "answerable": {
+        "n": 24,
+        "mrrAt10": 0.638889,
+        "recallAt5": 0.680556,
+        "hitAt1": 0.541667,
+        "hitAt3": 0.708333,
+        "hitAt5": 0.791667,
+        "ndcgAt5": 0.60339,
+        "abstained": 0,
+        "meanChunksReturned": 5,
+        "meanPprIterations": 16.792,
+        "meanPprChunkNodes": 0,
+        "meanRelationsFiltered": 0,
+        "meanRelationsDownweighted": 0,
+        "latencyMs": {
+          "mean": 7.4118,
+          "p50": 7.3127,
+          "p95": 8.8344
+        }
+      },
+      "byBucket": {
+        "direct": {
+          "n": 10,
+          "mrrAt10": 0.675,
+          "recallAt5": 0.8,
+          "hitAt1": 0.6,
+          "hitAt3": 0.7,
+          "hitAt5": 0.8,
+          "ndcgAt5": 0.706161,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 16.9,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 7.2762,
+            "p50": 7.1747,
+            "p95": 8.8344
+          }
+        },
+        "paraphrase": {
+          "n": 8,
+          "mrrAt10": 0.65625,
+          "recallAt5": 0.6875,
+          "hitAt1": 0.625,
+          "hitAt3": 0.625,
+          "hitAt5": 0.75,
+          "ndcgAt5": 0.61513,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 16.625,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 7.7339,
+            "p50": 7.6185,
+            "p95": 8.9059
+          }
+        },
+        "multi_chunk": {
+          "n": 6,
+          "mrrAt10": 0.555556,
+          "recallAt5": 0.472222,
+          "hitAt1": 0.333333,
+          "hitAt3": 0.833333,
+          "hitAt5": 0.833333,
+          "ndcgAt5": 0.416451,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 16.833,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 7.2084,
+            "p50": 7.206,
+            "p95": 8.1679
+          }
+        }
+      },
+      "negative": {
+        "n": 6,
+        "abstained": 2,
+        "abstainRate": 0.333333,
+        "returnedCandidates": 4,
+        "meanReturnedChunks": 3.333
+      },
+      "allQueriesLatencyMs": {
+        "mean": 6.8767,
+        "p50": 7.206,
+        "p95": 8.8344
+      }
+    },
+    "chunk-only": {
+      "config": {
+        "chunkNodes": true,
+        "tripleWeights": false
+      },
+      "answerable": {
+        "n": 24,
+        "mrrAt10": 0.638889,
+        "recallAt5": 0.680556,
+        "hitAt1": 0.541667,
+        "hitAt3": 0.708333,
+        "hitAt5": 0.791667,
+        "ndcgAt5": 0.60339,
+        "abstained": 0,
+        "meanChunksReturned": 5,
+        "meanPprIterations": 17.917,
+        "meanPprChunkNodes": 112,
+        "meanRelationsFiltered": 0,
+        "meanRelationsDownweighted": 0,
+        "latencyMs": {
+          "mean": 9.3705,
+          "p50": 9.3594,
+          "p95": 10.5674
+        }
+      },
+      "byBucket": {
+        "direct": {
+          "n": 10,
+          "mrrAt10": 0.675,
+          "recallAt5": 0.8,
+          "hitAt1": 0.6,
+          "hitAt3": 0.7,
+          "hitAt5": 0.8,
+          "ndcgAt5": 0.706161,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 18.4,
+          "meanPprChunkNodes": 112,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 9.2297,
+            "p50": 9.0769,
+            "p95": 10.8142
+          }
+        },
+        "paraphrase": {
+          "n": 8,
+          "mrrAt10": 0.65625,
+          "recallAt5": 0.6875,
+          "hitAt1": 0.625,
+          "hitAt3": 0.625,
+          "hitAt5": 0.75,
+          "ndcgAt5": 0.61513,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 17.25,
+          "meanPprChunkNodes": 112,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 9.6286,
+            "p50": 9.5867,
+            "p95": 10.5674
+          }
+        },
+        "multi_chunk": {
+          "n": 6,
+          "mrrAt10": 0.555556,
+          "recallAt5": 0.472222,
+          "hitAt1": 0.333333,
+          "hitAt3": 0.833333,
+          "hitAt5": 0.833333,
+          "ndcgAt5": 0.416451,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 18,
+          "meanPprChunkNodes": 112,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 0,
+          "latencyMs": {
+            "mean": 9.2611,
+            "p50": 9.2447,
+            "p95": 10.2197
+          }
+        }
+      },
+      "negative": {
+        "n": 6,
+        "abstained": 2,
+        "abstainRate": 0.333333,
+        "returnedCandidates": 4,
+        "meanReturnedChunks": 3.333
+      },
+      "allQueriesLatencyMs": {
+        "mean": 8.6876,
+        "p50": 9.2039,
+        "p95": 10.5674
+      }
+    },
+    "triple-only": {
+      "config": {
+        "chunkNodes": false,
+        "tripleWeights": true
+      },
+      "answerable": {
+        "n": 24,
+        "mrrAt10": 0.638889,
+        "recallAt5": 0.680556,
+        "hitAt1": 0.541667,
+        "hitAt3": 0.708333,
+        "hitAt5": 0.791667,
+        "ndcgAt5": 0.60339,
+        "abstained": 0,
+        "meanChunksReturned": 5,
+        "meanPprIterations": 16.25,
+        "meanPprChunkNodes": 0,
+        "meanRelationsFiltered": 0,
+        "meanRelationsDownweighted": 157,
+        "latencyMs": {
+          "mean": 7.4718,
+          "p50": 7.3723,
+          "p95": 8.7036
+        }
+      },
+      "byBucket": {
+        "direct": {
+          "n": 10,
+          "mrrAt10": 0.675,
+          "recallAt5": 0.8,
+          "hitAt1": 0.6,
+          "hitAt3": 0.7,
+          "hitAt5": 0.8,
+          "ndcgAt5": 0.706161,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 16.3,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 157,
+          "latencyMs": {
+            "mean": 7.2994,
+            "p50": 7.2568,
+            "p95": 8.742
+          }
+        },
+        "paraphrase": {
+          "n": 8,
+          "mrrAt10": 0.65625,
+          "recallAt5": 0.6875,
+          "hitAt1": 0.625,
+          "hitAt3": 0.625,
+          "hitAt5": 0.75,
+          "ndcgAt5": 0.61513,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 16.25,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 157,
+          "latencyMs": {
+            "mean": 7.7856,
+            "p50": 7.6139,
+            "p95": 8.6483
+          }
+        },
+        "multi_chunk": {
+          "n": 6,
+          "mrrAt10": 0.555556,
+          "recallAt5": 0.472222,
+          "hitAt1": 0.333333,
+          "hitAt3": 0.833333,
+          "hitAt5": 0.833333,
+          "ndcgAt5": 0.416451,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 16.167,
+          "meanPprChunkNodes": 0,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 157,
+          "latencyMs": {
+            "mean": 7.3404,
+            "p50": 7.2332,
+            "p95": 8.7036
+          }
+        }
+      },
+      "negative": {
+        "n": 6,
+        "abstained": 2,
+        "abstainRate": 0.333333,
+        "returnedCandidates": 4,
+        "meanReturnedChunks": 3.333
+      },
+      "allQueriesLatencyMs": {
+        "mean": 6.9052,
+        "p50": 7.2568,
+        "p95": 8.7036
+      }
+    },
+    "full": {
+      "config": {
+        "chunkNodes": true,
+        "tripleWeights": true
+      },
+      "answerable": {
+        "n": 24,
+        "mrrAt10": 0.642361,
+        "recallAt5": 0.680556,
+        "hitAt1": 0.541667,
+        "hitAt3": 0.75,
+        "hitAt5": 0.791667,
+        "ndcgAt5": 0.606278,
+        "abstained": 0,
+        "meanChunksReturned": 5,
+        "meanPprIterations": 20,
+        "meanPprChunkNodes": 112,
+        "meanRelationsFiltered": 0,
+        "meanRelationsDownweighted": 157,
+        "latencyMs": {
+          "mean": 9.3722,
+          "p50": 9.3306,
+          "p95": 10.3068
+        }
+      },
+      "byBucket": {
+        "direct": {
+          "n": 10,
+          "mrrAt10": 0.675,
+          "recallAt5": 0.8,
+          "hitAt1": 0.6,
+          "hitAt3": 0.7,
+          "hitAt5": 0.8,
+          "ndcgAt5": 0.706161,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 112,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 157,
+          "latencyMs": {
+            "mean": 9.2254,
+            "p50": 9.1043,
+            "p95": 10.621
+          }
+        },
+        "paraphrase": {
+          "n": 8,
+          "mrrAt10": 0.666667,
+          "recallAt5": 0.6875,
+          "hitAt1": 0.625,
+          "hitAt3": 0.75,
+          "hitAt5": 0.75,
+          "ndcgAt5": 0.623795,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 112,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 157,
+          "latencyMs": {
+            "mean": 9.643,
+            "p50": 9.684,
+            "p95": 10.1958
+          }
+        },
+        "multi_chunk": {
+          "n": 6,
+          "mrrAt10": 0.555556,
+          "recallAt5": 0.472222,
+          "hitAt1": 0.333333,
+          "hitAt3": 0.833333,
+          "hitAt5": 0.833333,
+          "ndcgAt5": 0.416451,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 112,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 157,
+          "latencyMs": {
+            "mean": 9.256,
+            "p50": 9.0749,
+            "p95": 10.2356
+          }
+        }
+      },
+      "negative": {
+        "n": 6,
+        "abstained": 2,
+        "abstainRate": 0.333333,
+        "returnedCandidates": 4,
+        "meanReturnedChunks": 3.333
+      },
+      "allQueriesLatencyMs": {
+        "mean": 8.6923,
+        "p50": 9.1043,
+        "p95": 10.3068
+      }
+    }
+  },
+  "contrasts": {
+    "full - legacy": {
+      "a": "full",
+      "b": "legacy",
+      "mrrAt10Diff": 0.003472,
+      "mrrAt10CI95": [
+        0,
+        0.010417
+      ],
+      "recallAt5Diff": 0,
+      "recallAt5CI95": [
+        0,
+        0
+      ],
+      "perQueryMrr": {
+        "wins": 1,
+        "ties": 23,
+        "losses": 0
+      },
+      "byBucketMrrAt10Diff": {
+        "direct": 0,
+        "paraphrase": 0.010417,
+        "multi_chunk": 0
+      }
+    },
+    "chunk-only - legacy": {
+      "a": "chunk-only",
+      "b": "legacy",
+      "mrrAt10Diff": 0,
+      "mrrAt10CI95": [
+        0,
+        0
+      ],
+      "recallAt5Diff": 0,
+      "recallAt5CI95": [
+        0,
+        0
+      ],
+      "perQueryMrr": {
+        "wins": 0,
+        "ties": 24,
+        "losses": 0
+      },
+      "byBucketMrrAt10Diff": {
+        "direct": 0,
+        "paraphrase": 0,
+        "multi_chunk": 0
+      }
+    },
+    "triple-only - legacy": {
+      "a": "triple-only",
+      "b": "legacy",
+      "mrrAt10Diff": 0,
+      "mrrAt10CI95": [
+        0,
+        0
+      ],
+      "recallAt5Diff": 0,
+      "recallAt5CI95": [
+        0,
+        0
+      ],
+      "perQueryMrr": {
+        "wins": 0,
+        "ties": 24,
+        "losses": 0
+      },
+      "byBucketMrrAt10Diff": {
+        "direct": 0,
+        "paraphrase": 0,
+        "multi_chunk": 0
+      }
+    },
+    "full - chunk-only": {
+      "a": "full",
+      "b": "chunk-only",
+      "mrrAt10Diff": 0.003472,
+      "mrrAt10CI95": [
+        0,
+        0.010417
+      ],
+      "recallAt5Diff": 0,
+      "recallAt5CI95": [
+        0,
+        0
+      ],
+      "perQueryMrr": {
+        "wins": 1,
+        "ties": 23,
+        "losses": 0
+      },
+      "byBucketMrrAt10Diff": {
+        "direct": 0,
+        "paraphrase": 0.010417,
+        "multi_chunk": 0
+      }
+    },
+    "full - triple-only": {
+      "a": "full",
+      "b": "triple-only",
+      "mrrAt10Diff": 0.003472,
+      "mrrAt10CI95": [
+        0,
+        0.010417
+      ],
+      "recallAt5Diff": 0,
+      "recallAt5CI95": [
+        0,
+        0
+      ],
+      "perQueryMrr": {
+        "wins": 1,
+        "ties": 23,
+        "losses": 0
+      },
+      "byBucketMrrAt10Diff": {
+        "direct": 0,
+        "paraphrase": 0.010417,
+        "multi_chunk": 0
+      }
+    }
+  },
+  "queries": [
+    {
+      "id": "RD01",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "在 0308 实施记录里，没有已保存 proactive.json 设置时 proactiveMode 的默认档位是什么？",
+      "gold": [
+        "docs/03-plan/0308-默认evidence实施记录.md#1-40"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RD02",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "0311 记录的 schema v3 新增了哪两张审计表？",
+      "gold": [
+        "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 19,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RD03",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "0312 对 relates_to 关系在 PPR 中的降权因子是多少？",
+      "gold": [
+        "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.6309297535714575,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.6309297535714575,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.6309297535714575,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 15,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.6309297535714575,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RD04",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "chunk 节点在 PPR 中用什么 ID 形式与实体节点隔离？",
+      "gold": [
+        "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 19,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RD05",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "OKF 导出的默认目录命名规则是什么？",
+      "gold": [
+        "docs/03-plan/0310-P1P2第二切片-OKF-Markdown只读导出.md#1-63"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 19,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 15,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RD06",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "在 0309 的 forget dry-run 说明里，这个模式的副作用与审批要求是什么？",
+      "gold": [
+        "docs/03-plan/0309-P1P2第一切片-来源lineage与知识缺口.md#39-71"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 4,
+          "goldRanks": [
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.43067655807339306,
+          "mrrAt10": 0.25,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 4,
+          "goldRanks": [
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.43067655807339306,
+          "mrrAt10": 0.25,
+          "chunksReturned": 5,
+          "pprIterations": 19,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 4,
+          "goldRanks": [
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.43067655807339306,
+          "mrrAt10": 0.25,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 4,
+          "goldRanks": [
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.43067655807339306,
+          "mrrAt10": 0.25,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RD07",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "0206 评测体系设计中，门槛 3 对 traversal 精确率与召回率的要求是多少？",
+      "gold": [
+        "docs/02-design/0206-评测体系设计.md#1-56"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 19,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RD08",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "0105 调研里 GraphRAG-Bench 对图 RAG 与 vanilla RAG 的结论是什么？",
+      "gold": [
+        "docs/01-tech/0105-全网知识图谱与知识库插件调研.md#256-283"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 19,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 18,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RD09",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "0202 数据模型中社区表的 fingerprint 字段注释说明它是什么、用于什么？",
+      "gold": [
+        "docs/02-design/0202-数据模型与存储设计.md#98-188"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RD10",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "README 的「用起来」部分说明，非交互会话里 graphrag_index 审批被自动拒绝时应改用哪些入口或配置？",
+      "gold": [
+        "README.md#19-42"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 19,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 18,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RP01",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "给实体补上同义词或旧称后，不重写原文档也能让它参与检索吗？0311 的实现怎么做到？",
+      "gold": [
+        "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RP02",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "0102 的证据纪律为什么要求最终引用回到原文片段，而不能只依赖自动生成的社区摘要？",
+      "gold": [
+        "docs/01-tech/0102-GraphRAG技术原理与检索策略.md#71-100"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 18,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RP03",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "手动合并两个实体后，如果后来又改了别名或重跑了抽取，之前那次合并还能一键撤回吗？",
+      "gold": [
+        "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+        "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#71-99"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1,
+            4
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.8772153153380493,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 18,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1,
+            4
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.8772153153380493,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 18,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1,
+            4
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.8772153153380493,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1,
+            4
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.8772153153380493,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RP04",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "0312 怎样压低泛泛的 relates_to 关系对传播排序的影响，同时又不把它们从数据库或关系展示中删掉？",
+      "gold": [
+        "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37",
+        "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#35-73"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1,
+            2
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1,
+            2
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1,
+            2
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1,
+            2
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RP05",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "源文件被停用或删除后，它段落里的实体提及还会把实体拉进 PPR 传播吗？",
+      "gold": [
+        "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 13,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 14,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RP06",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "无人值守的子代理会话里直接调用索引工具为什么会被拒绝，有什么不改沙箱权限的替代做法？",
+      "gold": [
+        "README.md#19-42"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RP07",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "README 为什么把 runtime Skill graphrag-playbook 改成默认不注册的 opt-in？",
+      "gold": [
+        "README.md#19-42"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 4,
+          "goldRanks": [
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.43067655807339306,
+          "mrrAt10": 0.25,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 4,
+          "goldRanks": [
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.43067655807339306,
+          "mrrAt10": 0.25,
+          "chunksReturned": 5,
+          "pprIterations": 19,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 4,
+          "goldRanks": [
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.43067655807339306,
+          "mrrAt10": 0.25,
+          "chunksReturned": 5,
+          "pprIterations": 18,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 3,
+          "goldRanks": [
+            3
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.5,
+          "mrrAt10": 0.3333333333333333,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RP08",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "想查看累计 LLM token 成本或索引器配置是否漂移，README 说统一用哪个工具查询？",
+      "gold": [
+        "README.md#1-19",
+        "README.md#19-42"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RM01",
+      "bucket": "multi_chunk",
+      "answerable": true,
+      "question": "按 0309、0310、0311 三份切片记录，各自新增了什么来源、导出或审计能力？",
+      "gold": [
+        "docs/03-plan/0309-P1P2第一切片-来源lineage与知识缺口.md#1-39",
+        "docs/03-plan/0310-P1P2第二切片-OKF-Markdown只读导出.md#1-63",
+        "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 3,
+          "goldRanks": [
+            3
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.3333333333333333,
+          "ndcgAt5": 0.23463936301137822,
+          "mrrAt10": 0.3333333333333333,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 3,
+          "goldRanks": [
+            3
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.3333333333333333,
+          "ndcgAt5": 0.23463936301137822,
+          "mrrAt10": 0.3333333333333333,
+          "chunksReturned": 5,
+          "pprIterations": 18,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 3,
+          "goldRanks": [
+            3
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.3333333333333333,
+          "ndcgAt5": 0.23463936301137822,
+          "mrrAt10": 0.3333333333333333,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 3,
+          "goldRanks": [
+            3
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.3333333333333333,
+          "ndcgAt5": 0.23463936301137822,
+          "mrrAt10": 0.3333333333333333,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RM02",
+      "bucket": "multi_chunk",
+      "answerable": true,
+      "question": "0307 三场景复验的一页结论是什么，0308 记录的无已保存设置默认档如何变化？",
+      "gold": [
+        "docs/03-plan/0307-默认evidence三场景复验报告.md#19-41",
+        "docs/03-plan/0308-默认evidence实施记录.md#1-40"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RM03",
+      "bucket": "multi_chunk",
+      "answerable": true,
+      "question": "0311 的别名管理与 0312 的 chunk 节点 PPR 如何配合，使只命中别名的查询经共现段落找回证据？",
+      "gold": [
+        "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+        "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.38685280723454163,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.38685280723454163,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 19,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.38685280723454163,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.38685280723454163,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RM04",
+      "bucket": "multi_chunk",
+      "answerable": true,
+      "question": "从 0102 的技术路线到 0105 的 P1 调研建议，PPR 与 chunk 的图角色发生了什么变化？",
+      "gold": [
+        "docs/01-tech/0102-GraphRAG技术原理与检索策略.md#1-71",
+        "docs/01-tech/0105-全网知识图谱与知识库插件调研.md#128-149"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 19,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RM05",
+      "bucket": "multi_chunk",
+      "answerable": true,
+      "question": "0206 的门槛 2 与门槛 3 分别要求什么，对应 0203 查询管线里的哪两种模式？",
+      "gold": [
+        "docs/02-design/0206-评测体系设计.md#1-56",
+        "docs/02-design/0203-核心引擎管线设计.md#72-160"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2,
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.6509209298071326,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2,
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.6509209298071326,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2,
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.6509209298071326,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2,
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.6509209298071326,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RM06",
+      "bucket": "multi_chunk",
+      "answerable": true,
+      "question": "从 0304 的 30 题评测到 0305 的新文案复测，runtime Skill 的处理建议与 evidence 的结论分别是什么？",
+      "gold": [
+        "docs/03-plan/0304-v0.2主动预检评测报告.md#12-33",
+        "docs/03-plan/0305-新文案复测报告.md#12-28"
+      ],
+      "results": {
+        "legacy": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 19,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RN01",
+      "bucket": "negative",
+      "answerable": false,
+      "question": "公司季度差旅报销需要哪些发票材料？",
+      "gold": [],
+      "results": {
+        "legacy": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": true,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 0,
+          "pprIterations": 0,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": true,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 0,
+          "pprIterations": 0,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": true,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 0,
+          "pprIterations": 0,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "full": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": true,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 0,
+          "pprIterations": 0,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        }
+      }
+    },
+    {
+      "id": "RN02",
+      "bucket": "negative",
+      "answerable": false,
+      "question": "如何用 Kubernetes Ingress 配置 Let’s Encrypt 自动续期证书？",
+      "gold": [],
+      "results": {
+        "legacy": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RN03",
+      "bucket": "negative",
+      "answerable": false,
+      "question": "Rust 借用检查器如何证明异步函数中引用的生命周期？",
+      "gold": [],
+      "results": {
+        "legacy": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 18,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RN04",
+      "bucket": "negative",
+      "answerable": false,
+      "question": "GraphRAG 插件的 iOS 客户端最低支持哪个系统版本？",
+      "gold": [],
+      "results": {
+        "legacy": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 19,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 18,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RN05",
+      "bucket": "negative",
+      "answerable": false,
+      "question": "2026 年双十一大促期间订单中台的实时交易额是多少？",
+      "gold": [],
+      "results": {
+        "legacy": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 16,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 17,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 15,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        }
+      }
+    },
+    {
+      "id": "RN06",
+      "bucket": "negative",
+      "answerable": false,
+      "question": "灯塔工厂的供应链碳排放在欧盟 CBAM 中如何申报？",
+      "gold": [],
+      "results": {
+        "legacy": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": true,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 0,
+          "pprIterations": 0,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "chunk-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": true,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 0,
+          "pprIterations": 0,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "triple-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": true,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 0,
+          "pprIterations": 0,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "full": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": true,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 0,
+          "pprIterations": 0,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        }
+      }
+    }
+  ]
+}

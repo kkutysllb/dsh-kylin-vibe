@@ -1,6 +1,6 @@
 {
   "benchmark": "real-corpus-chunk-gold-v1",
-  "generatedAt": "2026-12-26T05:27:06.946Z",
+  "generatedAt": "2026-12-26T05:31:09.178Z",
   "environment": {
     "node": "v24.24.0",
     "platform": "darwin",
@@ -219,7 +219,7 @@
       "multi_chunk": 6,
       "negative": 6
     },
-    "buildMs": 165.42
+    "buildMs": 149.6
   },
   "gold": {
     "file": "tests/eval/retrieval/real-gold.json",
@@ -242,22 +242,32 @@
       {
         "id": "legacy",
         "chunkNodes": false,
-        "tripleWeights": false
+        "tripleWeights": false,
+        "chunkFusion": "append"
       },
       {
         "id": "chunk-only",
         "chunkNodes": true,
-        "tripleWeights": false
+        "tripleWeights": false,
+        "chunkFusion": "append"
       },
       {
         "id": "triple-only",
         "chunkNodes": false,
-        "tripleWeights": true
+        "tripleWeights": true,
+        "chunkFusion": "append"
+      },
+      {
+        "id": "full-append",
+        "chunkNodes": true,
+        "tripleWeights": true,
+        "chunkFusion": "append"
       },
       {
         "id": "full",
         "chunkNodes": true,
-        "tripleWeights": true
+        "tripleWeights": true,
+        "chunkFusion": "rrf"
       }
     ]
   },
@@ -265,7 +275,8 @@
     "legacy": {
       "config": {
         "chunkNodes": false,
-        "tripleWeights": false
+        "tripleWeights": false,
+        "chunkFusion": "append"
       },
       "answerable": {
         "n": 24,
@@ -282,9 +293,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 0,
         "latencyMs": {
-          "mean": 7.4118,
-          "p50": 7.3127,
-          "p95": 8.8344
+          "mean": 6.9501,
+          "p50": 6.9217,
+          "p95": 7.8318
         }
       },
       "byBucket": {
@@ -303,9 +314,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 7.2762,
-            "p50": 7.1747,
-            "p95": 8.8344
+            "mean": 6.7906,
+            "p50": 6.8415,
+            "p95": 8.3239
           }
         },
         "paraphrase": {
@@ -323,9 +334,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 7.7339,
-            "p50": 7.6185,
-            "p95": 8.9059
+            "mean": 7.1786,
+            "p50": 6.9678,
+            "p95": 7.8169
           }
         },
         "multi_chunk": {
@@ -343,9 +354,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 7.2084,
-            "p50": 7.206,
-            "p95": 8.1679
+            "mean": 6.9111,
+            "p50": 6.7806,
+            "p95": 7.8318
           }
         }
       },
@@ -357,15 +368,16 @@
         "meanReturnedChunks": 3.333
       },
       "allQueriesLatencyMs": {
-        "mean": 6.8767,
-        "p50": 7.206,
-        "p95": 8.8344
+        "mean": 6.434,
+        "p50": 6.8415,
+        "p95": 7.8318
       }
     },
     "chunk-only": {
       "config": {
         "chunkNodes": true,
-        "tripleWeights": false
+        "tripleWeights": false,
+        "chunkFusion": "append"
       },
       "answerable": {
         "n": 24,
@@ -382,9 +394,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 0,
         "latencyMs": {
-          "mean": 9.3705,
-          "p50": 9.3594,
-          "p95": 10.5674
+          "mean": 8.3278,
+          "p50": 8.2331,
+          "p95": 9.3582
         }
       },
       "byBucket": {
@@ -403,9 +415,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 9.2297,
-            "p50": 9.0769,
-            "p95": 10.8142
+            "mean": 8.1615,
+            "p50": 8.1584,
+            "p95": 9.6911
           }
         },
         "paraphrase": {
@@ -423,9 +435,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 9.6286,
-            "p50": 9.5867,
-            "p95": 10.5674
+            "mean": 8.6071,
+            "p50": 8.4581,
+            "p95": 9.3582
           }
         },
         "multi_chunk": {
@@ -443,9 +455,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 9.2611,
-            "p50": 9.2447,
-            "p95": 10.2197
+            "mean": 8.2325,
+            "p50": 8.2283,
+            "p95": 8.9431
           }
         }
       },
@@ -457,15 +469,16 @@
         "meanReturnedChunks": 3.333
       },
       "allQueriesLatencyMs": {
-        "mean": 8.6876,
-        "p50": 9.2039,
-        "p95": 10.5674
+        "mean": 7.7008,
+        "p50": 8.1678,
+        "p95": 9.3582
       }
     },
     "triple-only": {
       "config": {
         "chunkNodes": false,
-        "tripleWeights": true
+        "tripleWeights": true,
+        "chunkFusion": "append"
       },
       "answerable": {
         "n": 24,
@@ -482,9 +495,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 157,
         "latencyMs": {
-          "mean": 7.4718,
-          "p50": 7.3723,
-          "p95": 8.7036
+          "mean": 6.9366,
+          "p50": 6.9025,
+          "p95": 7.8545
         }
       },
       "byBucket": {
@@ -503,9 +516,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 7.2994,
-            "p50": 7.2568,
-            "p95": 8.742
+            "mean": 6.7801,
+            "p50": 6.6917,
+            "p95": 8.3768
           }
         },
         "paraphrase": {
@@ -523,9 +536,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 7.7856,
-            "p50": 7.6139,
-            "p95": 8.6483
+            "mean": 7.2384,
+            "p50": 7.0698,
+            "p95": 7.8545
           }
         },
         "multi_chunk": {
@@ -543,9 +556,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 7.3404,
-            "p50": 7.2332,
-            "p95": 8.7036
+            "mean": 6.7949,
+            "p50": 6.7647,
+            "p95": 7.622
           }
         }
       },
@@ -557,24 +570,25 @@
         "meanReturnedChunks": 3.333
       },
       "allQueriesLatencyMs": {
-        "mean": 6.9052,
-        "p50": 7.2568,
-        "p95": 8.7036
+        "mean": 6.405,
+        "p50": 6.7946,
+        "p95": 7.8545
       }
     },
-    "full": {
+    "full-append": {
       "config": {
         "chunkNodes": true,
-        "tripleWeights": true
+        "tripleWeights": true,
+        "chunkFusion": "append"
       },
       "answerable": {
         "n": 24,
-        "mrrAt10": 0.642361,
+        "mrrAt10": 0.638889,
         "recallAt5": 0.680556,
         "hitAt1": 0.541667,
-        "hitAt3": 0.75,
+        "hitAt3": 0.708333,
         "hitAt5": 0.791667,
-        "ndcgAt5": 0.606278,
+        "ndcgAt5": 0.60339,
         "abstained": 0,
         "meanChunksReturned": 5,
         "meanPprIterations": 20,
@@ -582,9 +596,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 157,
         "latencyMs": {
-          "mean": 9.3722,
-          "p50": 9.3306,
-          "p95": 10.3068
+          "mean": 8.4156,
+          "p50": 8.347,
+          "p95": 9.3381
         }
       },
       "byBucket": {
@@ -603,19 +617,19 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 9.2254,
-            "p50": 9.1043,
-            "p95": 10.621
+            "mean": 8.2118,
+            "p50": 8.2146,
+            "p95": 10.0918
           }
         },
         "paraphrase": {
           "n": 8,
-          "mrrAt10": 0.666667,
+          "mrrAt10": 0.65625,
           "recallAt5": 0.6875,
           "hitAt1": 0.625,
-          "hitAt3": 0.75,
+          "hitAt3": 0.625,
           "hitAt5": 0.75,
-          "ndcgAt5": 0.623795,
+          "ndcgAt5": 0.61513,
           "abstained": 0,
           "meanChunksReturned": 5,
           "meanPprIterations": 20,
@@ -623,9 +637,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 9.643,
-            "p50": 9.684,
-            "p95": 10.1958
+            "mean": 8.6439,
+            "p50": 8.5048,
+            "p95": 9.3381
           }
         },
         "multi_chunk": {
@@ -643,9 +657,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 157,
           "latencyMs": {
-            "mean": 9.256,
-            "p50": 9.0749,
-            "p95": 10.2356
+            "mean": 8.4508,
+            "p50": 8.4023,
+            "p95": 9.1013
           }
         }
       },
@@ -657,9 +671,110 @@
         "meanReturnedChunks": 3.333
       },
       "allQueriesLatencyMs": {
-        "mean": 8.6923,
-        "p50": 9.1043,
-        "p95": 10.3068
+        "mean": 7.7985,
+        "p50": 8.2582,
+        "p95": 9.3381
+      }
+    },
+    "full": {
+      "config": {
+        "chunkNodes": true,
+        "tripleWeights": true,
+        "chunkFusion": "rrf"
+      },
+      "answerable": {
+        "n": 24,
+        "mrrAt10": 0.647222,
+        "recallAt5": 0.722222,
+        "hitAt1": 0.541667,
+        "hitAt3": 0.708333,
+        "hitAt5": 0.833333,
+        "ndcgAt5": 0.619509,
+        "abstained": 0,
+        "meanChunksReturned": 5,
+        "meanPprIterations": 20,
+        "meanPprChunkNodes": 112,
+        "meanRelationsFiltered": 0,
+        "meanRelationsDownweighted": 157,
+        "latencyMs": {
+          "mean": 9.3812,
+          "p50": 9.4103,
+          "p95": 10.3254
+        }
+      },
+      "byBucket": {
+        "direct": {
+          "n": 10,
+          "mrrAt10": 0.695,
+          "recallAt5": 0.9,
+          "hitAt1": 0.6,
+          "hitAt3": 0.7,
+          "hitAt5": 0.9,
+          "ndcgAt5": 0.744846,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 112,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 157,
+          "latencyMs": {
+            "mean": 9.3115,
+            "p50": 8.9795,
+            "p95": 10.6095
+          }
+        },
+        "paraphrase": {
+          "n": 8,
+          "mrrAt10": 0.65625,
+          "recallAt5": 0.6875,
+          "hitAt1": 0.625,
+          "hitAt3": 0.625,
+          "hitAt5": 0.75,
+          "ndcgAt5": 0.61513,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 112,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 157,
+          "latencyMs": {
+            "mean": 9.5846,
+            "p50": 9.4588,
+            "p95": 10.3254
+          }
+        },
+        "multi_chunk": {
+          "n": 6,
+          "mrrAt10": 0.555556,
+          "recallAt5": 0.472222,
+          "hitAt1": 0.333333,
+          "hitAt3": 0.833333,
+          "hitAt5": 0.833333,
+          "ndcgAt5": 0.416451,
+          "abstained": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 112,
+          "meanRelationsFiltered": 0,
+          "meanRelationsDownweighted": 157,
+          "latencyMs": {
+            "mean": 9.2261,
+            "p50": 9.2554,
+            "p95": 10.1455
+          }
+        }
+      },
+      "negative": {
+        "n": 6,
+        "abstained": 2,
+        "abstainRate": 0.333333,
+        "returnedCandidates": 4,
+        "meanReturnedChunks": 3.333
+      },
+      "allQueriesLatencyMs": {
+        "mean": 8.6843,
+        "p50": 9.1669,
+        "p95": 10.3254
       }
     }
   },
@@ -667,15 +782,15 @@
     "full - legacy": {
       "a": "full",
       "b": "legacy",
-      "mrrAt10Diff": 0.003472,
+      "mrrAt10Diff": 0.008333,
       "mrrAt10CI95": [
         0,
-        0.010417
+        0.025
       ],
-      "recallAt5Diff": 0,
+      "recallAt5Diff": 0.041667,
       "recallAt5CI95": [
         0,
-        0
+        0.125
       ],
       "perQueryMrr": {
         "wins": 1,
@@ -683,8 +798,56 @@
         "losses": 0
       },
       "byBucketMrrAt10Diff": {
+        "direct": 0.02,
+        "paraphrase": 0,
+        "multi_chunk": 0
+      }
+    },
+    "full - full-append": {
+      "a": "full",
+      "b": "full-append",
+      "mrrAt10Diff": 0.008333,
+      "mrrAt10CI95": [
+        0,
+        0.025
+      ],
+      "recallAt5Diff": 0.041667,
+      "recallAt5CI95": [
+        0,
+        0.125
+      ],
+      "perQueryMrr": {
+        "wins": 1,
+        "ties": 23,
+        "losses": 0
+      },
+      "byBucketMrrAt10Diff": {
+        "direct": 0.02,
+        "paraphrase": 0,
+        "multi_chunk": 0
+      }
+    },
+    "full-append - legacy": {
+      "a": "full-append",
+      "b": "legacy",
+      "mrrAt10Diff": 0,
+      "mrrAt10CI95": [
+        0,
+        0
+      ],
+      "recallAt5Diff": 0,
+      "recallAt5CI95": [
+        0,
+        0
+      ],
+      "perQueryMrr": {
+        "wins": 0,
+        "ties": 24,
+        "losses": 0
+      },
+      "byBucketMrrAt10Diff": {
         "direct": 0,
-        "paraphrase": 0.010417,
+        "paraphrase": 0,
         "multi_chunk": 0
       }
     },
@@ -739,15 +902,15 @@
     "full - chunk-only": {
       "a": "full",
       "b": "chunk-only",
-      "mrrAt10Diff": 0.003472,
+      "mrrAt10Diff": 0.008333,
       "mrrAt10CI95": [
         0,
-        0.010417
+        0.025
       ],
-      "recallAt5Diff": 0,
+      "recallAt5Diff": 0.041667,
       "recallAt5CI95": [
         0,
-        0
+        0.125
       ],
       "perQueryMrr": {
         "wins": 1,
@@ -755,23 +918,23 @@
         "losses": 0
       },
       "byBucketMrrAt10Diff": {
-        "direct": 0,
-        "paraphrase": 0.010417,
+        "direct": 0.02,
+        "paraphrase": 0,
         "multi_chunk": 0
       }
     },
     "full - triple-only": {
       "a": "full",
       "b": "triple-only",
-      "mrrAt10Diff": 0.003472,
+      "mrrAt10Diff": 0.008333,
       "mrrAt10CI95": [
         0,
-        0.010417
+        0.025
       ],
-      "recallAt5Diff": 0,
+      "recallAt5Diff": 0.041667,
       "recallAt5CI95": [
         0,
-        0
+        0.125
       ],
       "perQueryMrr": {
         "wins": 1,
@@ -779,8 +942,8 @@
         "losses": 0
       },
       "byBucketMrrAt10Diff": {
-        "direct": 0,
-        "paraphrase": 0.010417,
+        "direct": 0.02,
+        "paraphrase": 0,
         "multi_chunk": 0
       }
     }
@@ -852,6 +1015,26 @@
           "chunksReturned": 5,
           "pprIterations": 16,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -940,7 +1123,7 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
-        "full": {
+        "full-append": {
           "answerable": true,
           "bucket": "direct",
           "abstained": false,
@@ -952,6 +1135,26 @@
           "recallAt5": 0,
           "ndcgAt5": 0,
           "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 5,
+          "goldRanks": [
+            5
+          ],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.38685280723454163,
+          "mrrAt10": 0.2,
           "chunksReturned": 5,
           "pprIterations": 20,
           "pprChunkNodes": 112,
@@ -1026,6 +1229,26 @@
           "chunksReturned": 5,
           "pprIterations": 15,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.6309297535714575,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -1120,6 +1343,26 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": true,
           "bucket": "direct",
@@ -1208,6 +1451,26 @@
           "chunksReturned": 5,
           "pprIterations": 15,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -1302,6 +1565,26 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 4,
+          "goldRanks": [
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.43067655807339306,
+          "mrrAt10": 0.25,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": true,
           "bucket": "direct",
@@ -1390,6 +1673,26 @@
           "chunksReturned": 5,
           "pprIterations": 16,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -1484,6 +1787,26 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": true,
           "bucket": "direct",
@@ -1566,6 +1889,24 @@
           "chunksReturned": 5,
           "pprIterations": 16,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -1658,6 +1999,26 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": true,
+          "bucket": "direct",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": true,
           "bucket": "direct",
@@ -1740,6 +2101,24 @@
           "chunksReturned": 5,
           "pprIterations": 16,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -1829,6 +2208,26 @@
           "chunksReturned": 5,
           "pprIterations": 17,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -1924,6 +2323,27 @@
           "chunksReturned": 5,
           "pprIterations": 16,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1,
+            4
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.8772153153380493,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -2023,6 +2443,27 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1,
+            2
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": true,
           "bucket": "paraphrase",
@@ -2106,6 +2547,24 @@
           "chunksReturned": 5,
           "pprIterations": 14,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -2195,6 +2654,26 @@
           "chunksReturned": 5,
           "pprIterations": 17,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 1,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -2289,20 +2768,40 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 4,
+          "goldRanks": [
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.43067655807339306,
+          "mrrAt10": 0.25,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": true,
           "bucket": "paraphrase",
           "abstained": false,
-          "firstRank": 3,
+          "firstRank": 4,
           "goldRanks": [
-            3
+            4
           ],
           "hitAt1": false,
-          "hitAt3": true,
+          "hitAt3": false,
           "hitAt5": true,
           "recallAt5": 1,
-          "ndcgAt5": 0.5,
-          "mrrAt10": 0.3333333333333333,
+          "ndcgAt5": 0.43067655807339306,
+          "mrrAt10": 0.25,
           "chunksReturned": 5,
           "pprIterations": 20,
           "pprChunkNodes": 112,
@@ -2378,6 +2877,26 @@
           "chunksReturned": 5,
           "pprIterations": 16,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "paraphrase",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -2474,6 +2993,26 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 3,
+          "goldRanks": [
+            3
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.3333333333333333,
+          "ndcgAt5": 0.23463936301137822,
+          "mrrAt10": 0.3333333333333333,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": true,
           "bucket": "multi_chunk",
@@ -2563,6 +3102,26 @@
           "chunksReturned": 5,
           "pprIterations": 16,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -2658,6 +3217,26 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.38685280723454163,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": true,
           "bucket": "multi_chunk",
@@ -2747,6 +3326,26 @@
           "chunksReturned": 5,
           "pprIterations": 16,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 1,
+          "goldRanks": [
+            1
+          ],
+          "hitAt1": true,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 0.5,
+          "ndcgAt5": 0.6131471927654584,
+          "mrrAt10": 1,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -2845,6 +3444,27 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": 2,
+          "goldRanks": [
+            2,
+            4
+          ],
+          "hitAt1": false,
+          "hitAt3": true,
+          "hitAt5": true,
+          "recallAt5": 1,
+          "ndcgAt5": 0.6509209298071326,
+          "mrrAt10": 0.5,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": true,
           "bucket": "multi_chunk",
@@ -2932,6 +3552,24 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": true,
+          "bucket": "multi_chunk",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": true,
           "bucket": "multi_chunk",
@@ -2996,6 +3634,24 @@
           "relationsDownweighted": 0
         },
         "triple-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": true,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 0,
+          "pprIterations": 0,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "full-append": {
           "answerable": false,
           "bucket": "negative",
           "abstained": true,
@@ -3094,6 +3750,24 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": false,
           "bucket": "negative",
@@ -3172,6 +3846,24 @@
           "chunksReturned": 5,
           "pprIterations": 16,
           "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
+        "full-append": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
@@ -3256,6 +3948,24 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": false,
           "bucket": "negative",
@@ -3337,6 +4047,24 @@
           "relationsFiltered": 0,
           "relationsDownweighted": 157
         },
+        "full-append": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": false,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 112,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 157
+        },
         "full": {
           "answerable": false,
           "bucket": "negative",
@@ -3401,6 +4129,24 @@
           "relationsDownweighted": 0
         },
         "triple-only": {
+          "answerable": false,
+          "bucket": "negative",
+          "abstained": true,
+          "firstRank": null,
+          "goldRanks": [],
+          "hitAt1": false,
+          "hitAt3": false,
+          "hitAt5": false,
+          "recallAt5": 0,
+          "ndcgAt5": 0,
+          "mrrAt10": 0,
+          "chunksReturned": 0,
+          "pprIterations": 0,
+          "pprChunkNodes": 0,
+          "relationsFiltered": 0,
+          "relationsDownweighted": 0
+        },
+        "full-append": {
           "answerable": false,
           "bucket": "negative",
           "abstained": true,

@@ -51,6 +51,8 @@ export interface ProviderConfigInput {
   readonly codeExtract?: unknown
   /** v0.2：自动预检初始档位（off|hint|evidence，缺省 off；面板持久化设置优先）。 */
   readonly proactiveMode?: unknown
+  /** 检索消融/部署调优：默认 rrf + chunkNodes true + maxChunkNodes 5000 + tripleWeights true。 */
+  readonly retrieval?: { readonly chunkFusion?: unknown; readonly chunkNodes?: unknown; readonly maxChunkNodes?: unknown; readonly tripleWeights?: unknown }
   /** 配置声明的知识库（托管库：面板只读）。 */
   readonly kbs?: readonly {
     readonly name?: unknown
@@ -69,6 +71,14 @@ export interface ProviderConfig {
   readonly retry: { readonly rateLimitRetries: number; readonly baseDelayMs: number }
   readonly codeExtract: CodeExtractMode
   readonly proactiveMode: ProactiveMode
+  readonly retrieval: RetrievalConfig
+}
+
+export interface RetrievalConfig {
+  readonly chunkFusion: 'rrf' | 'append'
+  readonly chunkNodes: boolean
+  readonly maxChunkNodes: number
+  readonly tripleWeights: boolean
 }
 
 /** 抽取模型彻底无来源（显式配置与会话路由跟随都落空）时的错误指引：
@@ -101,6 +111,12 @@ export function clampConfig(raw: ProviderConfigInput, env: NodeJS.ProcessEnv = p
     },
     codeExtract: raw.codeExtract === 'llm' || raw.codeExtract === 'deterministic' || raw.codeExtract === 'hybrid' ? raw.codeExtract : 'hybrid',
     proactiveMode: isProactiveMode(raw.proactiveMode) ? raw.proactiveMode : DEFAULT_PROACTIVE_MODE,
+    retrieval: {
+      chunkFusion: raw.retrieval?.chunkFusion === 'append' ? 'append' : 'rrf',
+      chunkNodes: raw.retrieval?.chunkNodes !== false,
+      maxChunkNodes: Math.trunc(clampNum(raw.retrieval?.maxChunkNodes, 1, 1_000_000, 5000)),
+      tripleWeights: raw.retrieval?.tripleWeights !== false,
+    },
   }
 }
 
@@ -535,6 +551,8 @@ export class LocalGraphRagProvider implements GraphRagProvider {
     try {
       pack = searchLocal(store, input.question.slice(0, 500), {
         maxTokens: mode === 'evidence' ? 1400 : 900, chunkLimit: 4, topK: 20, chunkPerEntity: 1,
+        chunkFusion: this.config.retrieval.chunkFusion,
+        ppr: { chunkNodes: this.config.retrieval.chunkNodes, maxChunkNodes: this.config.retrieval.maxChunkNodes, tripleWeights: this.config.retrieval.tripleWeights },
       })
     } catch (error) {
       const reason = error instanceof GraphRagError && error.code === 'NO_SEED' ? 'no-seed' : 'error'
@@ -798,7 +816,11 @@ export class LocalGraphRagProvider implements GraphRagProvider {
     const mode: 'local' | 'global' = route !== null ? route.mode : q.mode === 'global' ? 'global' : 'local'
     const pack = mode === 'global'
       ? await searchGlobal(store, q.question, { maxTokens: q.maxTokens, scorer: this.globalScorer() })
-      : searchLocal(store, q.question, { maxTokens: q.maxTokens, chunkLimit: q.topK })
+      : searchLocal(store, q.question, {
+        maxTokens: q.maxTokens, chunkLimit: q.topK,
+        chunkFusion: this.config.retrieval.chunkFusion,
+        ppr: { chunkNodes: this.config.retrieval.chunkNodes, maxChunkNodes: this.config.retrieval.maxChunkNodes, tripleWeights: this.config.retrieval.tripleWeights },
+      })
     return route !== null
       ? { ...pack, meta: { ...pack.meta, requestedMode: 'auto', routeReason: route.reason } }
       : pack

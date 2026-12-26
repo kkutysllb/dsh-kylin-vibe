@@ -1,6 +1,6 @@
 {
   "benchmark": "chunk-node-ppr-and-triple-filter-v1",
-  "generatedAt": "2026-12-26T04:42:33.434Z",
+  "generatedAt": "2026-12-26T05:33:50.733Z",
   "environment": {
     "node": "v24.24.0",
     "platform": "darwin",
@@ -37,7 +37,7 @@
     "entities": 180,
     "relations": 130,
     "mentions": 280,
-    "buildMs": 49.49,
+    "buildMs": 52.93,
     "sha256": "0d15df92526d771e5765e2406edc62fba6500fc0c3f44925db6c34af79aa3d84"
   },
   "options": {
@@ -49,28 +49,38 @@
       {
         "id": "legacy",
         "chunkNodes": false,
-        "tripleWeights": false
+        "tripleWeights": false,
+        "chunkFusion": "append"
       },
       {
         "id": "chunk-only",
         "chunkNodes": true,
-        "tripleWeights": false
+        "tripleWeights": false,
+        "chunkFusion": "append"
       },
       {
         "id": "triple-only",
         "chunkNodes": false,
-        "tripleWeights": true
+        "tripleWeights": true,
+        "chunkFusion": "append"
+      },
+      {
+        "id": "full-append",
+        "chunkNodes": true,
+        "tripleWeights": true,
+        "chunkFusion": "append"
       },
       {
         "id": "full",
         "chunkNodes": true,
-        "tripleWeights": true
+        "tripleWeights": true,
+        "chunkFusion": "rrf"
       }
     ]
   },
   "arms": {
     "legacy": {
-      "label": "legacy (实体图 PPR；无 chunk 节点 / 无三元组权重)",
+      "label": "legacy (实体图 PPR；无 chunk 节点 / 无三元组权重；append)",
       "config": {
         "chunkNodes": false,
         "tripleWeights": false
@@ -89,9 +99,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 0,
         "latencyMs": {
-          "mean": 1.9414,
-          "p50": 2.0361,
-          "p95": 2.1983
+          "mean": 1.9537,
+          "p50": 2.0698,
+          "p95": 2.2103
         }
       },
       "byFamily": {
@@ -109,9 +119,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 1.513,
-            "p50": 1.5109,
-            "p95": 1.6106
+            "mean": 1.4806,
+            "p50": 1.4668,
+            "p95": 1.5812
           }
         },
         "generic-relates-to": {
@@ -128,9 +138,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 2.1081,
-            "p50": 2.091,
-            "p95": 2.2528
+            "mean": 2.1312,
+            "p50": 2.1502,
+            "p95": 2.1822
           }
         },
         "excluded-edge": {
@@ -147,9 +157,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 2.1225,
-            "p50": 2.1124,
-            "p95": 2.3486
+            "mean": 2.1566,
+            "p50": 2.1694,
+            "p95": 2.222
           }
         },
         "multi-hop-co-mention": {
@@ -166,15 +176,15 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 2.0218,
-            "p50": 2.0089,
-            "p95": 2.0878
+            "mean": 2.0464,
+            "p50": 2.044,
+            "p95": 2.1565
           }
         }
       }
     },
     "chunk-only": {
-      "label": "chunk-only (chunk 节点开 / 三元组权重关)",
+      "label": "chunk-only (chunk 节点开 / 三元组权重关；append)",
       "config": {
         "chunkNodes": true,
         "tripleWeights": false
@@ -193,9 +203,9 @@
         "meanRelationsFiltered": 0,
         "meanRelationsDownweighted": 0,
         "latencyMs": {
-          "mean": 3.1709,
-          "p50": 3.1671,
-          "p95": 3.3442
+          "mean": 3.1652,
+          "p50": 3.1686,
+          "p95": 3.3314
         }
       },
       "byFamily": {
@@ -213,9 +223,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 3.1054,
-            "p50": 3.0679,
-            "p95": 3.5721
+            "mean": 3.0653,
+            "p50": 3.0385,
+            "p95": 3.2122
           }
         },
         "generic-relates-to": {
@@ -232,9 +242,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 3.1795,
-            "p50": 3.1747,
-            "p95": 3.3647
+            "mean": 3.2117,
+            "p50": 3.1826,
+            "p95": 3.3405
           }
         },
         "excluded-edge": {
@@ -251,9 +261,9 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 3.2229,
-            "p50": 3.2091,
-            "p95": 3.3442
+            "mean": 3.1971,
+            "p50": 3.1473,
+            "p95": 3.3392
           }
         },
         "multi-hop-co-mention": {
@@ -270,15 +280,15 @@
           "meanRelationsFiltered": 0,
           "meanRelationsDownweighted": 0,
           "latencyMs": {
-            "mean": 3.1758,
-            "p50": 3.1641,
-            "p95": 3.2915
+            "mean": 3.1867,
+            "p50": 3.1848,
+            "p95": 3.2428
           }
         }
       }
     },
     "triple-only": {
-      "label": "triple-only (chunk 节点关 / 三元组权重开)",
+      "label": "triple-only (chunk 节点关 / 三元组权重开；append)",
       "config": {
         "chunkNodes": false,
         "tripleWeights": true
@@ -297,9 +307,9 @@
         "meanRelationsFiltered": 30,
         "meanRelationsDownweighted": 30,
         "latencyMs": {
-          "mean": 1.9284,
-          "p50": 2.0094,
-          "p95": 2.2728
+          "mean": 1.916,
+          "p50": 2.0293,
+          "p95": 2.1549
         }
       },
       "byFamily": {
@@ -317,9 +327,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 1.4617,
-            "p50": 1.4003,
-            "p95": 1.784
+            "mean": 1.4812,
+            "p50": 1.4599,
+            "p95": 1.6824
           }
         },
         "generic-relates-to": {
@@ -336,9 +346,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 2.0707,
-            "p50": 2.0159,
-            "p95": 2.3164
+            "mean": 2.0989,
+            "p50": 2.0907,
+            "p95": 2.2328
           }
         },
         "excluded-edge": {
@@ -355,9 +365,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 2.181,
-            "p50": 2.0933,
-            "p95": 2.8049
+            "mean": 2.0671,
+            "p50": 2.0453,
+            "p95": 2.1549
           }
         },
         "multi-hop-co-mention": {
@@ -374,15 +384,15 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 2.0003,
-            "p50": 1.9932,
-            "p95": 2.1163
+            "mean": 2.0168,
+            "p50": 1.9974,
+            "p95": 2.0858
           }
         }
       }
     },
-    "full": {
-      "label": "full (chunk 节点开 / 三元组权重开；当前默认)",
+    "full-append": {
+      "label": "full-append (chunk 节点开 / 三元组权重开；旧 append 融合)",
       "config": {
         "chunkNodes": true,
         "tripleWeights": true
@@ -401,9 +411,9 @@
         "meanRelationsFiltered": 30,
         "meanRelationsDownweighted": 30,
         "latencyMs": {
-          "mean": 3.1603,
-          "p50": 3.1514,
-          "p95": 3.3488
+          "mean": 3.169,
+          "p50": 3.1475,
+          "p95": 3.3347
         }
       },
       "byFamily": {
@@ -421,9 +431,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 3.1025,
-            "p50": 3.0896,
-            "p95": 3.2217
+            "mean": 3.0771,
+            "p50": 3.037,
+            "p95": 3.2769
           }
         },
         "generic-relates-to": {
@@ -440,9 +450,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 3.2236,
-            "p50": 3.1638,
-            "p95": 3.6058
+            "mean": 3.2621,
+            "p50": 3.2289,
+            "p95": 3.5999
           }
         },
         "excluded-edge": {
@@ -459,9 +469,9 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 3.1833,
-            "p50": 3.1564,
-            "p95": 3.356
+            "mean": 3.1772,
+            "p50": 3.1598,
+            "p95": 3.3158
           }
         },
         "multi-hop-co-mention": {
@@ -478,9 +488,113 @@
           "meanRelationsFiltered": 30,
           "meanRelationsDownweighted": 30,
           "latencyMs": {
-            "mean": 3.1316,
-            "p50": 3.1289,
-            "p95": 3.1974
+            "mean": 3.1595,
+            "p50": 3.1226,
+            "p95": 3.3347
+          }
+        }
+      }
+    },
+    "full": {
+      "label": "full (chunk 节点开 / 三元组权重开；RRF 融合；当前默认)",
+      "config": {
+        "chunkNodes": true,
+        "tripleWeights": true
+      },
+      "overall": {
+        "n": 40,
+        "mrrAt10": 1,
+        "hitAt1": 1,
+        "hitAt3": 1,
+        "hitAt5": 1,
+        "ndcgAt5": 1,
+        "noSeed": 0,
+        "meanChunksReturned": 5,
+        "meanPprIterations": 20,
+        "meanPprChunkNodes": 260,
+        "meanRelationsFiltered": 30,
+        "meanRelationsDownweighted": 30,
+        "latencyMs": {
+          "mean": 3.3884,
+          "p50": 3.3698,
+          "p95": 3.5425
+        }
+      },
+      "byFamily": {
+        "alias-co-mention": {
+          "n": 10,
+          "mrrAt10": 1,
+          "hitAt1": 1,
+          "hitAt3": 1,
+          "hitAt5": 1,
+          "ndcgAt5": 1,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 260,
+          "meanRelationsFiltered": 30,
+          "meanRelationsDownweighted": 30,
+          "latencyMs": {
+            "mean": 3.3106,
+            "p50": 3.2752,
+            "p95": 3.4298
+          }
+        },
+        "generic-relates-to": {
+          "n": 10,
+          "mrrAt10": 1,
+          "hitAt1": 1,
+          "hitAt3": 1,
+          "hitAt5": 1,
+          "ndcgAt5": 1,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 260,
+          "meanRelationsFiltered": 30,
+          "meanRelationsDownweighted": 30,
+          "latencyMs": {
+            "mean": 3.4587,
+            "p50": 3.4218,
+            "p95": 3.7324
+          }
+        },
+        "excluded-edge": {
+          "n": 10,
+          "mrrAt10": 1,
+          "hitAt1": 1,
+          "hitAt3": 1,
+          "hitAt5": 1,
+          "ndcgAt5": 1,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 260,
+          "meanRelationsFiltered": 30,
+          "meanRelationsDownweighted": 30,
+          "latencyMs": {
+            "mean": 3.3998,
+            "p50": 3.4184,
+            "p95": 3.4884
+          }
+        },
+        "multi-hop-co-mention": {
+          "n": 10,
+          "mrrAt10": 1,
+          "hitAt1": 1,
+          "hitAt3": 1,
+          "hitAt5": 1,
+          "ndcgAt5": 1,
+          "noSeed": 0,
+          "meanChunksReturned": 5,
+          "meanPprIterations": 20,
+          "meanPprChunkNodes": 260,
+          "meanRelationsFiltered": 30,
+          "meanRelationsDownweighted": 30,
+          "latencyMs": {
+            "mean": 3.3845,
+            "p50": 3.3622,
+            "p95": 3.4653
           }
         }
       }
@@ -611,6 +725,56 @@
         "excluded-edge": 0,
         "multi-hop-co-mention": 1
       }
+    },
+    "full - full-append": {
+      "a": "full",
+      "b": "full-append",
+      "mrrAt10Diff": 0,
+      "mrrAt10CI95": [
+        0,
+        0
+      ],
+      "hitAt5Diff": 0,
+      "hitAt5CI95": [
+        0,
+        0
+      ],
+      "perQuery": {
+        "wins": 0,
+        "ties": 40,
+        "losses": 0
+      },
+      "byFamilyMrrAt10Diff": {
+        "alias-co-mention": 0,
+        "generic-relates-to": 0,
+        "excluded-edge": 0,
+        "multi-hop-co-mention": 0
+      }
+    },
+    "full-append - legacy": {
+      "a": "full-append",
+      "b": "legacy",
+      "mrrAt10Diff": 1,
+      "mrrAt10CI95": [
+        1,
+        1
+      ],
+      "hitAt5Diff": 1,
+      "hitAt5CI95": [
+        1,
+        1
+      ],
+      "perQuery": {
+        "wins": 40,
+        "ties": 0,
+        "losses": 0
+      },
+      "byFamilyMrrAt10Diff": {
+        "alias-co-mention": 1,
+        "generic-relates-to": 1,
+        "excluded-edge": 1,
+        "multi-hop-co-mention": 1
+      }
     }
   },
   "queries": [
@@ -644,6 +808,15 @@
           "chunksReturned": 2,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -691,6 +864,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -732,6 +914,15 @@
           "chunksReturned": 5,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -779,6 +970,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -820,6 +1020,15 @@
           "chunksReturned": 2,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -867,6 +1076,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -908,6 +1126,15 @@
           "chunksReturned": 5,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -955,6 +1182,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -996,6 +1232,15 @@
           "chunksReturned": 2,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -1043,6 +1288,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -1084,6 +1338,15 @@
           "chunksReturned": 5,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -1131,6 +1394,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -1172,6 +1444,15 @@
           "chunksReturned": 2,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -1219,6 +1500,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -1260,6 +1550,15 @@
           "chunksReturned": 5,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -1307,6 +1606,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -1348,6 +1656,15 @@
           "chunksReturned": 2,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -1395,6 +1712,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -1436,6 +1762,15 @@
           "chunksReturned": 5,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -1483,6 +1818,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -1524,6 +1868,15 @@
           "chunksReturned": 2,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -1571,6 +1924,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -1612,6 +1974,15 @@
           "chunksReturned": 5,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -1659,6 +2030,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -1700,6 +2080,15 @@
           "chunksReturned": 2,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -1747,6 +2136,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -1788,6 +2186,15 @@
           "chunksReturned": 5,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -1835,6 +2242,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -1876,6 +2292,15 @@
           "chunksReturned": 2,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -1923,6 +2348,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -1964,6 +2398,15 @@
           "chunksReturned": 5,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -2011,6 +2454,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -2052,6 +2504,15 @@
           "chunksReturned": 2,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -2099,6 +2560,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -2140,6 +2610,15 @@
           "chunksReturned": 5,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -2187,6 +2666,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -2228,6 +2716,15 @@
           "chunksReturned": 2,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
@@ -2275,6 +2772,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -2319,6 +2825,15 @@
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
         "full": {
           "rank": 1,
           "failed": false,
@@ -2360,6 +2875,15 @@
           "chunksReturned": 5,
           "pprIterations": 20,
           "pprChunkNodes": 0,
+          "relationsFiltered": 30,
+          "relationsDownweighted": 30
+        },
+        "full-append": {
+          "rank": 1,
+          "failed": false,
+          "chunksReturned": 5,
+          "pprIterations": 20,
+          "pprChunkNodes": 260,
           "relationsFiltered": 30,
           "relationsDownweighted": 30
         },
