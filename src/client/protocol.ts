@@ -86,6 +86,8 @@ export interface MergeAuditView {
   readonly at: number
   readonly undoneAt: number | null
   readonly canUndo: boolean
+  readonly splitAt: number | null
+  readonly canSplit: boolean
 }
 
 export interface AliasAuditView {

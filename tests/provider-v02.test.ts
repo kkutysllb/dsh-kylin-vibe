@@ -179,6 +179,44 @@ describe('v0.2 确定性代码抽取 + status 成本/版本 + query auto', () =>
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })
+describe('P1·0319 拆分自动归并（provider）', () => {
+  test('splitAutoMerge：identity 概览 canSplit → 拆分恢复独立实体 → 错误映射 INVALID', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'graphrag-v02-split-'))
+    const dataDir = join(dir, 'state-split')
+    const p = new LocalGraphRagProvider(clampConfig({ roots: [], dataDir, codeExtract: 'deterministic' }), { ctx: null, llm: spyLlm().llm })
+    try {
+      const kb = p.createKb({ name: '拆分库', roots: [join(dir, 'corpus-empty')] })
+      mkdirSync(join(dir, 'corpus-empty'), { recursive: true })
+      // 直接在 provider 的库文件里构造自动 norm-name 归并状态（复用旧库迁移测试的 seed 手法）
+      const { SqliteGraphStore } = await import('../src/core/graphstore.ts')
+      const dbPath = join(dataDir, 'kbs', kb.id, 'graphrag.db')
+      const seed = new SqliteGraphStore(dbPath)
+      const src = seed.upsertSource({ path: 'a.md', absPath: '/ws/a.md', contentHash: 'ha', sizeBytes: 10, mtimeMs: 1 })
+      seed.replaceChunks(src.id, [{ ordinal: 0, startLine: 1, endLine: 1, startCol: 0, endCol: 8, text: 'OrderSvc 调用库存服务', tokenEst: 10 }])
+      const cid = seed.getChunks(src.id)[0]!.id
+      seed.applyExtraction({ sourceId: src.id, chunkId: cid,
+        entities: [{ normName: 'ordersvc', name: 'OrderSvc', type: 'module', description: null, confidence: 0.8 }],
+        relations: [], mentions: [{ normName: 'ordersvc', spanStart: 0, spanEnd: 8 }] })
+      seed.applyExtraction({ sourceId: src.id, chunkId: cid,
+        entities: [{ normName: 'ordersvc', name: 'Order Service', type: 'module', description: null, confidence: 0.8 }],
+        relations: [], mentions: [] })
+      seed.close()
+      const ov = await p.identityOverview({ id: kb.id }, '', 50)
+      const autoAudit = ov.merges.find(m => m.rule === 'norm-name')!
+      assert.ok(autoAudit && autoAudit.canSplit)
+      const split = await p.splitAutoMerge({ id: kb.id }, autoAudit.id)
+      assert.equal(split.restored.name, 'Order Service')
+      assert.equal(split.audit.rule, 'norm-split')
+      assert.ok(!split.target.aliases.includes('Order Service'))
+      const ov2 = await p.identityOverview({ id: kb.id }, 'Order Service', 50)
+      assert.ok(ov2.entities.some(e => e.id === split.restored.id))
+      assert.ok(ov2.merges.some(m => m.rule === 'norm-split'))
+      assert.equal(ov2.merges.find(m => m.id === autoAudit.id)!.canSplit, false)
+      await assert.rejects(() => p.splitAutoMerge({ id: kb.id }, 999999), /SPLIT_NOT_FOUND|INVALID/)
+      await assert.rejects(() => p.splitAutoMerge({ id: kb.id }, split.audit.id), /SPLIT_NOT_AUTO_MERGE|INVALID/)
+    } finally { p.dispose(); rmSync(dir, { recursive: true, force: true }) }
+  })
+})
 
 describe('P2 OKF/Markdown 只读导出', () => {
 

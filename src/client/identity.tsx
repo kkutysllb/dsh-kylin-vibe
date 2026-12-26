@@ -70,6 +70,12 @@ export function IdentityTab(props: { readonly runtime: KbRuntime; readonly t: Tr
     void run('noticeMergeUndone', () => unwrap(runtime.rpc.call(RPC_CHANNEL, 'undoMerge', { id: kbId, auditId })))
   }
 
+  const split = (auditId: number, name: string, targetName: string): void => {
+    // eslint-disable-next-line no-alert
+    if (!window.confirm(t('splitMergeConfirm', { name, target: targetName }))) return
+    void run('noticeMergeSplit', () => unwrap(runtime.rpc.call(RPC_CHANNEL, 'splitMerge', { id: kbId, auditId })))
+  }
+
   return (
     <div>
       <p className='gv-sub'>{t('identityHint')}</p>
@@ -151,8 +157,10 @@ export function IdentityTab(props: { readonly runtime: KbRuntime; readonly t: Tr
               <span>
                 #{m.id} · {m.rule} · {m.sourceName} → {m.targetName} · {m.score.toFixed(2)} · {fmtAt(m.at)}
                 {m.undoneAt !== null ? ` · ${t('mergeUndone')}` : ''}
+                {m.splitAt !== null ? ` · ${t('splitDone')}` : ''}
               </span>
               {m.canUndo && <button className='gv-btn' disabled={busy} onClick={() => undo(m.id)}>{t('undoMerge')}</button>}
+              {m.canSplit && <button className='gv-btn' disabled={busy} onClick={() => split(m.id, m.sourceName, m.targetName)}>{t('splitMerge')}</button>}
             </div>
           ))}
 

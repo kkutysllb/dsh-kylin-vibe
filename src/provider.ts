@@ -29,7 +29,7 @@ import { lexicalGlobalScorer, searchGlobal, searchLocal, searchTraversal, type G
 import {
   GraphRagError,
   type AliasMutationResult, type EvidencePack, type ForgetOptions, type ForgetReport, type ForgetTarget, type IdentityOverview, type IndexCostSummary, type IndexerInfo, type KnowledgeGaps,
-  type MergeEntitiesResult, type OkfExportOptions, type OkfExportResult, type UndoMergeResult,
+  type MergeEntitiesResult, type OkfExportOptions, type OkfExportResult, type SplitAutoMergeResult, type UndoMergeResult,
   type IndexProgress, type KnowledgeBase, type IndexReport, type IndexStatus, type Subgraph,
 } from './core/types.ts'
 import type { Context } from '@deepseek-ai/cordis'
@@ -906,6 +906,13 @@ export class LocalGraphRagProvider implements GraphRagProvider {
     const kb = this.resolveKb(target, cwd)
     const store = this.storeOf(kb)
     return this.identityOrThrow(() => store.undoMerge(auditId))
+  }
+
+  /** 拆分自动 norm-name 归并（0319）：把被自动并入的展示名恢复为独立实体。 */
+  async splitAutoMerge(target: KbRef | undefined, auditId: number, cwd?: string): Promise<SplitAutoMergeResult> {
+    const kb = this.resolveKb(target, cwd)
+    const store = this.storeOf(kb)
+    return this.identityOrThrow(() => store.splitAutoMerge(auditId))
   }
 
   // ── 浏览与审查面（0207 §3.3/§3.4）────────────────────────────────────

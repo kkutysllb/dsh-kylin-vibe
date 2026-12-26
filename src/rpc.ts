@@ -314,6 +314,12 @@ export async function handleKbRpc(
         if (!Number.isSafeInteger(auditId) || auditId <= 0) return fail('INVALID', 'auditId must be a positive integer')
         return ok(await provider.undoMerge({ id }, auditId))
       }
+      case 'splitMerge': {
+        const id = string(body['id'], 'id', 120)
+        const auditId = Number(body['auditId'])
+        if (!Number.isSafeInteger(auditId) || auditId <= 0) return fail('INVALID', 'auditId must be a positive integer')
+        return ok(await provider.splitAutoMerge({ id }, auditId))
+      }
       case 'sampleReview': {
         const id = string(body['id'], 'id', 120)
         const limit = Math.min(Math.max(Number(body['limit'] ?? 20) || 20, 1), 50)

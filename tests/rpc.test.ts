@@ -257,6 +257,12 @@ describe('v0.2 rpc proactive 设置/快照', () => {
         audit: { id: 7, sourceId: 1, targetId: 2, sourceName: 'A', targetName: 'B', rule: 'manual-merge', score: 1, at: 1, undoneAt: 2, canUndo: false },
         restored: [],
       }),
+      splitAutoMerge: async () => ({
+        audit: { id: 8, sourceId: 3, targetId: 2, sourceName: 'A2', targetName: 'B', rule: 'norm-split', score: 1, at: 2, undoneAt: null, canUndo: false, splitAt: 2, canSplit: false },
+        target: { id: 2, name: 'B', type: 'module', degree: 1, communityId: null, aliases: [] },
+        restored: { id: 3, name: 'A2', type: 'module', degree: 0, communityId: null, aliases: [] },
+        movedMentions: 1,
+      }),
     } as unknown as GraphRagProvider
     return { provider, current: () => settings }
   }
@@ -310,6 +316,13 @@ describe('v0.2 rpc proactive 设置/快照', () => {
     const badMg = await handleKbRpc(resolve, 'mergeEntities', { id: 'kb1', sourceId: 0, targetId: 2 }, signal) as { ok: false; error: { code: string } }
     assert.equal(badMg.ok, false)
     assert.equal(badMg.error.code, 'INVALID')
+    const sp = await handleKbRpc(resolve, 'splitMerge', { id: 'kb1', auditId: 8 }, signal) as { ok: true; value: { audit: { rule: string }; movedMentions: number } }
+    assert.equal(sp.ok, true)
+    assert.equal(sp.value.audit.rule, 'norm-split')
+    assert.equal(sp.value.movedMentions, 1)
+    const badSp = await handleKbRpc(resolve, 'splitMerge', { id: 'kb1', auditId: 0 }, signal) as { ok: false; error: { code: string } }
+    assert.equal(badSp.ok, false)
+    assert.equal(badSp.error.code, 'INVALID')
   })
 
   test('provider 无 setProactiveSettings → INVALID（旧 provider 兼容降级）', async () => {

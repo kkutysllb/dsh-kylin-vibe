@@ -13,7 +13,7 @@ import { callerFrom, lastRouteFile, loadLastRoute, llmCompleterOf, resolveDataDi
 import { GraphRagServiceImpl, type GraphRagProvider } from '../src/index.ts'
 import { clampConfig, declaredKbsOf, LocalGraphRagProvider } from '../src/provider.ts'
 import { SqliteGraphStore } from '../src/core/graphstore.ts'
-import { GraphRagError, type AliasMutationResult, type EvidencePack, type ForgetReport, type IdentityOverview, type IndexReport, type IndexStatus, type KnowledgeGaps, type MergeEntitiesResult, type OkfExportResult, type Subgraph, type UndoMergeResult } from '../src/core/types.ts'
+import { GraphRagError, type AliasMutationResult, type EvidencePack, type ForgetReport, type IdentityOverview, type IndexReport, type IndexStatus, type KnowledgeGaps, type MergeEntitiesResult, type OkfExportResult, type SplitAutoMergeResult, type Subgraph, type UndoMergeResult } from '../src/core/types.ts'
 import type { LlmCompleter } from '../src/core/extractor.ts'
 
 // ── seam 注册表 ──────────────────────────────────────────────────────────────
@@ -40,6 +40,7 @@ describe('GraphRagServiceImpl', () => {
     removeEntityAlias: async () => ({}) as AliasMutationResult,
     mergeEntities: async () => ({}) as MergeEntitiesResult,
     undoMerge: async () => ({}) as UndoMergeResult,
+    splitAutoMerge: async () => ({}) as SplitAutoMergeResult,
     estimate: () => ({ files: 0, estCalls: 0 }),
     browseEntities: () => [],
     communityList: () => [],

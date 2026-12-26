@@ -488,11 +488,15 @@ export interface MergeAuditEntry {
   readonly targetId: number
   readonly sourceName: string
   readonly targetName: string
-  readonly rule: 'manual-merge' | 'norm-name'
+  readonly rule: 'manual-merge' | 'norm-name' | 'norm-split'
   readonly score: number
   readonly at: number
   readonly undoneAt: number | null
   readonly canUndo: boolean
+  /** 自动 norm-name 归并被拆分的时间（null=未拆分）。 */
+  readonly splitAt: number | null
+  /** 是否可执行「拆分回独立实体」（仅未拆分的自动 norm-name 归并）。 */
+  readonly canSplit: boolean
 }
 
 export interface AliasAuditEntry {
@@ -525,6 +529,16 @@ export interface MergeEntitiesResult {
 export interface UndoMergeResult {
   readonly audit: MergeAuditEntry
   readonly restored: readonly IdentityEntity[]
+}
+
+/** 自动 norm-name 归并拆分（0319）：把被自动并入的展示名拆回独立实体。 */
+export interface SplitAutoMergeResult {
+  readonly audit: MergeAuditEntry
+  readonly target: IdentityEntity
+  /** 拆分恢复出的独立实体。 */
+  readonly restored: IdentityEntity
+  /** 从目标迁移到新实体的 mention 数（按 span 原文精确匹配该展示名）。 */
+  readonly movedMentions: number
 }
 
 // ── 稳定错误码（0204 §5）────────────────────────────────────────────────────

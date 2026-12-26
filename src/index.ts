@@ -11,7 +11,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 
-import { GraphRagError, type AliasMutationResult, type EvidencePack, type ForgetOptions, type ForgetReport, type ForgetTarget, type IdentityOverview, type IndexReport, type IndexStatus, type KnowledgeGaps, type MergeEntitiesResult, type OkfExportOptions, type OkfExportResult, type Subgraph, type UndoMergeResult } from './core/types.ts'
+import { GraphRagError, type AliasMutationResult, type EvidencePack, type ForgetOptions, type ForgetReport, type ForgetTarget, type IdentityOverview, type IndexReport, type IndexStatus, type KnowledgeGaps, type MergeEntitiesResult, type OkfExportOptions, type OkfExportResult, type SplitAutoMergeResult, type Subgraph, type UndoMergeResult } from './core/types.ts'
 import type { ProactivePrecheckInput, ProactivePrecheckResult, ProactiveSetPatch, ProactiveStats } from './core/proactive.ts'
 
 // ── 服务契约（0201 §4 + 0207 v2：多知识库）──────────────────────────────────
@@ -128,6 +128,8 @@ export interface GraphRagProvider {
   removeEntityAlias(target: KbRef | undefined, entityId: number, alias: string, cwd?: string): Promise<AliasMutationResult>
   mergeEntities(target: KbRef | undefined, sourceId: number, targetId: number, cwd?: string): Promise<MergeEntitiesResult>
   undoMerge(target: KbRef | undefined, auditId: number, cwd?: string): Promise<UndoMergeResult>
+  /** P1·0319：拆分自动 norm-name 归并，把被自动并入的展示名恢复为独立实体。 */
+  splitAutoMerge(target: KbRef | undefined, auditId: number, cwd?: string): Promise<SplitAutoMergeResult>
   /** 审批卡 dry-run 成本估算（0204 §3）：将处理的脏文件数与预计 LLM 调用。
    * 同步实现（scan+diff 纯本地）。 */
   estimate(target: KbRef | undefined, opts: IndexOptions, cwd?: string): { readonly files: number; readonly estCalls: number }

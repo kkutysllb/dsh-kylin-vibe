@@ -744,3 +744,131 @@ describe('身份管理：别名与合并审计（schema v3）', () => {
     } finally { s.close(); rmSync(d, { recursive: true, force: true }) }
   })
 })
+
+describe('自动 norm-name 归并拆分（0319）', () => {
+
+  test('端到端：auto merge → split → mentions/别名/FTS/lineage/degree 恢复与隔离；错误边界与幂等；拆分后可再手动合并并撤销', () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-split-'))
+    const s = new SqliteGraphStore(join(d, 'split.db'))
+    try {
+      const src1 = s.upsertSource({ path: 's1.md', absPath: '/ws/s1.md', contentHash: 'hs1', sizeBytes: 10, mtimeMs: 1 })
+      s.replaceChunks(src1.id, [chunk(0, 'OrderSvc 调用库存服务')])
+      const c1 = s.getChunks(src1.id)[0]!.id
+      s.applyExtraction(delta(src1.id, c1, [
+        { normName: 'ordersvc', name: 'OrderSvc', type: 'module' as const, description: '订单编排', confidence: 0.8 },
+        { normName: '库存服务', name: '库存服务', type: 'module' as const, description: null, confidence: 0.8 },
+      ], [{ srcNorm: 'ordersvc', dstNorm: '库存服务', type: 'uses' as const, description: null, confidence: 0.8 }],
+        [{ normName: 'ordersvc', spanStart: 0, spanEnd: 8 }]))
+      const targetId = s.getEntity('ordersvc')!.id
+      // 第二次抽取：同 norm 新展示名 → 自动 norm-name 归并（别名 + 留痕）
+      s.applyExtraction(delta(src1.id, c1, [
+        { normName: 'ordersvc', name: 'Order Service', type: 'module' as const, description: null, confidence: 0.9 },
+      ]))
+      const auto = s.listMergeAudit().find(a => a.rule === 'norm-name')!
+      assert.ok(auto)
+      assert.equal(auto.canSplit, true)
+      // 第三个来源：以拆分目标名出现的 mention（span 文本精确命中）
+      const src2 = s.upsertSource({ path: 's2.md', absPath: '/ws/s2.md', contentHash: 'hs2', sizeBytes: 10, mtimeMs: 2 })
+      s.replaceChunks(src2.id, [chunk(0, 'Order Service 又被提到')])
+      const c2 = s.getChunks(src2.id)[0]!.id
+      s.applyExtraction(delta(src2.id, c2, [], [], [{ normName: 'ordersvc', spanStart: 0, spanEnd: 13 }]))
+
+      const split = s.splitAutoMerge(auto.id)
+      const restored = split.restored
+      assert.equal(restored.name, 'Order Service')
+      assert.equal(restored.type, 'module')
+      assert.equal(restored.degree, 0)
+      assert.equal(split.movedMentions, 1)
+      assert.notEqual(restored.id, targetId)
+      // 规范名：复用该名称的规范化名（与目标不同 norm）；若与目标同 norm 则加拆分作用域后缀（表内唯一）
+      const restoredNorm = s.getEntityById(restored.id)!.normName
+      assert.ok(restoredNorm.startsWith('orderservice'))
+      assert.notEqual(restoredNorm, 'ordersvc')
+      // 别名已从目标移除
+      assert.ok(!s.aliasesOf(targetId).includes('Order Service'))
+      // mentions：命中的迁到新实体，未命中的保留在目标
+      const pairs = s.mentionPairs(1000)
+      assert.ok(pairs.some(p => p.entityId === restored.id && p.chunkId === c2))
+      assert.ok(pairs.some(p => p.entityId === targetId && p.chunkId === c1))
+      // 关系/证据保守保留在目标（不伪造归属）
+      const rel = s.allRelations().find(r => r.srcId === targetId)
+      assert.ok(rel !== undefined && rel.dstId === s.getEntity('库存服务')!.id)
+      // FTS：新实体按展示名可召回；目标 FTS 行已重建（不再含该别名）
+      assert.ok(s.findEntitiesByLexical(['Order Service'], 5).some(h => h.entity.id === restored.id))
+      assert.ok(!s.findEntitiesByLexical(['Order Service'], 5).some(h => h.entity.id === targetId))
+      assert.ok(s.findEntitiesByLexical(['ordersvc'], 5).some(h => h.entity.id === targetId))
+      // lineage：迁移 mention 所在来源 → 新实体；目标 lineage 不丢
+      assert.ok(s.sourceDerived(src2.id)!.entities.some(e => e.id === restored.id))
+      assert.ok(s.sourceDerived(src1.id)!.entities.some(e => e.id === targetId))
+      // 度数：目标保留 uses 关系度 1，新实体 0
+      assert.equal(s.getEntityById(targetId)!.degree, 1)
+      // 审计：原行标记 split_at / canSplit=false；新行 rule=norm-split
+      const autoAfter = s.listMergeAudit().find(a => a.id === auto.id)!
+      assert.ok(autoAfter.splitAt !== null)
+      assert.equal(autoAfter.canSplit, false)
+      const splitAudit = s.listMergeAudit().find(a => a.rule === 'norm-split')!
+      assert.equal(splitAudit.sourceId, restored.id)
+      assert.equal(splitAudit.targetId, targetId)
+      // 错误边界与幂等
+      assert.throws(() => s.splitAutoMerge(splitAudit.id), /SPLIT_NOT_AUTO_MERGE/)
+      assert.throws(() => s.splitAutoMerge(auto.id), /SPLIT_ALREADY_DONE/)
+      assert.throws(() => s.splitAutoMerge(999999), /SPLIT_NOT_FOUND/)
+      assert.throws(() => s.splitAutoMerge(0), /INVALID_SPLIT/)
+      // 别名被移除后再拆另一条同类审计 → 保守拒绝
+      s.applyExtraction(delta(src1.id, c1, [{ normName: 'ordersvc', name: 'Order-Svc', type: 'module' as const, description: null, confidence: 0.8 }]))
+      const auto2 = s.listMergeAudit().find(a => a.rule === 'norm-name' && a.canSplit)!
+      s.removeAlias(targetId, 'Order-Svc', 'user')
+      assert.throws(() => s.splitAutoMerge(auto2.id), /SPLIT_SOURCE_MISSING/)
+      // 拆分后可再手动合并并撤销（既有流程不受破坏）
+      const rem = s.mergeEntities(restored.id, targetId)
+      assert.equal(rem.audit.rule, 'manual-merge')
+      assert.ok(s.aliasesOf(targetId).includes('Order Service'))
+      const undone = s.undoMerge(rem.audit.id)
+      assert.ok(undone.restored.some(e => e.id === restored.id))
+      assert.ok(s.getEntityById(restored.id))
+    } finally { s.close(); rmSync(d, { recursive: true, force: true }) }
+  })
+
+  test('旧库无快照：snapshot_json 为空也能拆（按 mentions/原文重建）；新自动归并行的轻量快照不被图变更清空', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-split-old-'))
+    const s = new SqliteGraphStore(join(d, 'old.db'))
+    try {
+      const src = s.upsertSource({ path: 'o.md', absPath: '/ws/o.md', contentHash: 'ho', sizeBytes: 10, mtimeMs: 1 })
+      s.replaceChunks(src.id, [chunk(0, 'OrderSvc 出现')])
+      const cid = s.getChunks(src.id)[0]!.id
+      s.applyExtraction(delta(src.id, cid, [
+        { normName: 'ordersvc', name: 'OrderSvc', type: 'module' as const, description: null, confidence: 0.8 },
+      ], [], [{ normName: 'ordersvc', spanStart: 0, spanEnd: 8 }]))
+      s.applyExtraction(delta(src.id, cid, [
+        { normName: 'ordersvc', name: 'Order Service', type: 'module' as const, description: null, confidence: 0.8 },
+      ]))
+      const { DatabaseSync } = await import('node:sqlite')
+      const readAudit = (): Array<Record<string, unknown>> => {
+        const raw = new DatabaseSync(join(d, 'old.db'))
+        try {
+          raw.exec('PRAGMA busy_timeout = 5000')
+          return raw.prepare('SELECT rule, snapshot_json, split_at FROM entity_merge_audit ORDER BY id DESC').all() as Array<Record<string, unknown>>
+        } finally { raw.close() }
+      }
+      // 模拟旧库：清空自动归并行快照（无 before 快照）
+      const raw1 = new DatabaseSync(join(d, 'old.db'))
+      raw1.exec("UPDATE entity_merge_audit SET snapshot_json = NULL WHERE rule = 'norm-name'")
+      raw1.close()
+      s.close()
+      const s2 = new SqliteGraphStore(join(d, 'old.db'))
+      try {
+        const auto = s2.listMergeAudit().find(a => a.rule === 'norm-name')!
+        assert.equal(auto.canSplit, true)
+        const split = s2.splitAutoMerge(auto.id)
+        assert.equal(split.restored.name, 'Order Service')
+        // 新写入的自动归并行带轻量快照；后续图变更不清空（仅 manual-merge 快照失效）
+        s2.applyExtraction(delta(src.id, cid, [
+          { normName: 'ordersvc', name: 'Order.Svc', type: 'module' as const, description: null, confidence: 0.8 },
+        ]))
+        const rows = readAudit()
+        const newer = rows.find(r => r.rule === 'norm-name' && r.split_at === null)!
+        assert.ok(typeof newer.snapshot_json === 'string' && newer.snapshot_json.includes('norm-merge'))
+      } finally { s2.close() }
+    } finally { rmSync(d, { recursive: true, force: true }) }
+  })
+})

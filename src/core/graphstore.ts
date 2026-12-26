@@ -20,7 +20,7 @@ import { chmodSync } from 'node:fs'
 import type {
   AliasAuditEntry, AliasMutationResult, ChunkRef, Community, CommunitySummary, Entity, EntityType, ForgetOptions, ForgetReport,
   IdentityEntity, IdentityOverview, KnowledgeGaps, MergeAuditEntry, MergeEntitiesResult,
-  ForgetTarget, QuarantineEntry, QuarantineErrorCode, Relation, RelationType, SourceDerivedSummary, SourceRow, SourceState, UndoMergeResult,
+  ForgetTarget, QuarantineEntry, QuarantineErrorCode, Relation, RelationType, SourceDerivedSummary, SourceRow, SourceState, SplitAutoMergeResult, UndoMergeResult,
 } from './types.ts'
 import { MERGE_RULE_VERSION, normName } from './types.ts'
 import { escapeLike } from './lexical.ts'
@@ -242,6 +242,7 @@ CREATE TABLE IF NOT EXISTS entity_merge_audit (
   score            REAL NOT NULL,
   at               INTEGER NOT NULL,
   undone_at        INTEGER,
+  split_at         INTEGER,
   snapshot_json    TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_merge_audit_at ON entity_merge_audit(at DESC);
@@ -313,6 +314,11 @@ export class SqliteGraphStore {
     }
     this.db.exec(SCHEMA_V2)
     this.db.exec(SCHEMA_V3)
+    // 0319：v3 旧库幂等补列 split_at（schema 版本不递增，保持 v3 库互开兼容）
+    const auditCols = this.db.prepare('PRAGMA table_info(entity_merge_audit)').all() as Array<{ name: string }>
+    if (!auditCols.some(c => c.name === 'split_at')) {
+      this.db.exec('ALTER TABLE entity_merge_audit ADD COLUMN split_at INTEGER')
+    }
     this.db.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run('merge_rule_version', MERGE_RULE_VERSION)
     if (version < SCHEMA_VERSION) {
       this.db.exec('BEGIN IMMEDIATE')
@@ -529,8 +535,9 @@ export class SqliteGraphStore {
           this.rebuildEntityFtsTx(id)
           const now = Date.now()
           this.logAliasAuditTx(id, e.name, 'add', 'auto', now)
-          // 抽取时按 normName 精确折叠出的新展示名：记一条自动归并留痕（不可撤销；无实体快照）
-          this.insertMergeAuditTx({ sourceId: null, targetId: id, sourceName: e.name, targetName: existing.name, rule: 'norm-name', score: 1, at: now, snapshot: null })
+          // 抽取时按 normName 精确折叠出的新展示名：记一条自动归并留痕 + 轻量审计细节（0319 起可据此拆分；
+          // 不影响 manual-merge 快照的失效语义，拆分本身不依赖该快照——按 mention span 重建）
+          this.insertMergeAuditTx({ sourceId: null, targetId: id, sourceName: e.name, targetName: existing.name, rule: 'norm-name', score: 1, at: now, snapshot: { kind: 'norm-merge', alias: e.name, targetId: Number(existing.id) } })
         }
       }
       return id
@@ -735,7 +742,7 @@ export class SqliteGraphStore {
 
   private insertMergeAuditTx(e: {
     readonly sourceId: number | null; readonly targetId: number; readonly sourceName: string; readonly targetName: string
-    readonly rule: 'manual-merge' | 'norm-name'; readonly score: number; readonly at: number; readonly snapshot: unknown | null
+    readonly rule: 'manual-merge' | 'norm-name' | 'norm-split'; readonly score: number; readonly at: number; readonly snapshot: unknown | null
   }): number {
     const res = this.db.prepare(`INSERT INTO entity_merge_audit
       (source_entity_id, target_entity_id, source_name, target_name, rule, score, at, snapshot_json)
@@ -746,22 +753,25 @@ export class SqliteGraphStore {
     return Number(res.lastInsertRowid)
   }
 
-  /** 只保留最近一次手动合并的快照；任何后续图变更/别名编辑/抽取/forget 都会使旧 undo 失效（历史行保留）。 */
+  /** 只清手动合并的快照（任何后续图变更/别名编辑/抽取/forget 都会使旧 undo 失效，历史行保留）；
+   * 0319 起自动 norm-name 归并行的 snapshot_json 是轻量审计细节（被拆分依据），不受失效影响。 */
   private invalidateOpenMergeSnapshotsTx(): void {
-    this.db.exec('UPDATE entity_merge_audit SET snapshot_json = NULL WHERE undone_at IS NULL AND snapshot_json IS NOT NULL')
+    this.db.exec("UPDATE entity_merge_audit SET snapshot_json = NULL WHERE rule = 'manual-merge' AND undone_at IS NULL AND snapshot_json IS NOT NULL")
   }
 
   listMergeAudit(limit = 50): readonly MergeAuditEntry[] {
     const lim = Math.max(1, Math.min(200, Math.trunc(limit)))
-    const rows = this.db.prepare(`SELECT id, source_entity_id, target_entity_id, source_name, target_name, rule, score, at, undone_at,
+    const rows = this.db.prepare(`SELECT id, source_entity_id, target_entity_id, source_name, target_name, rule, score, at, undone_at, split_at,
         CASE WHEN snapshot_json IS NOT NULL THEN 1 ELSE 0 END AS has_snapshot
       FROM entity_merge_audit ORDER BY id DESC LIMIT ?`).all(BigInt(lim)) as Array<Record<string, unknown>>
     return rows.map(r => ({
       id: Number(r.id as number | bigint), sourceId: n(r.source_entity_id as number | bigint | null),
       targetId: Number(r.target_entity_id as number | bigint), sourceName: r.source_name as string, targetName: r.target_name as string,
-      rule: r.rule as 'manual-merge' | 'norm-name', score: Number(r.score), at: Number(r.at as number | bigint),
+      rule: r.rule as 'manual-merge' | 'norm-name' | 'norm-split', score: Number(r.score), at: Number(r.at as number | bigint),
       undoneAt: n(r.undone_at as number | bigint | null),
       canUndo: r.rule === 'manual-merge' && Number(r.has_snapshot) === 1 && r.undone_at === null,
+      splitAt: n(r.split_at as number | bigint | null),
+      canSplit: r.rule === 'norm-name' && r.split_at === null,
     }))
   }
 
@@ -933,7 +943,7 @@ export class SqliteGraphStore {
       if (!row) throw new Error('MERGE_NOT_FOUND: 合并审计记录不存在')
       if (row.undone_at !== null && row.undone_at !== undefined) throw new Error('MERGE_ALREADY_UNDONE: 该合并已撤销')
       if (row.rule !== 'manual-merge' || typeof row.snapshot_json !== 'string' || row.snapshot_json === '') {
-        throw new Error('MERGE_NOT_UNDOABLE: 仅最近一次手动合并可撤销（自动 norm-name 归并仅留痕；后续变更会使快照失效）')
+        throw new Error('MERGE_NOT_UNDOABLE: 仅最近一次手动合并可撤销（自动 norm-name 归并请用拆分 splitAutoMerge；后续变更会使快照失效）')
       }
       let snap: MergeSnapshot
       try { snap = JSON.parse(row.snapshot_json) as MergeSnapshot } catch { throw new Error('MERGE_NOT_UNDOABLE: 快照损坏') }
@@ -981,6 +991,80 @@ export class SqliteGraphStore {
         if (e) restored.push(this.identityEntityOf(e))
       }
       return { audit, restored }
+    })
+  }
+
+  /** 拆分自动 norm-name 归并（0319）：把被自动并入目标的展示名恢复为独立实体。
+   *
+   * 策略（保守、不伪造）：
+   * - mentions：按 mention span 在 chunk 原文中精确匹配该展示名（normName 归一化比较），
+   *   命中的 mention 迁移到新实体，其余保留在目标；
+   * - 别名：从目标移除该展示名（写 alias_audit remove/user），新实体展示名即该名称；
+   * - lineage：按迁移 mention 所在 chunk 的 source 重建新实体的 source_derived；
+   * - 关系/证据：无法可靠归属（合并时已丢失端点信息），保守保留在目标实体，不伪造迁移；
+   * - FTS/degree：两实体均重建/重算；
+   * - 快照：旧库无 before 快照也能拆（依赖 mentions/原文重建）；新库自动归并行附轻量审计
+   *   细节快照（信息性，拆分不依赖）。拆分本身写一条 rule='norm-split' 审计（含迁移清单快照）。
+   */
+  splitAutoMerge(auditId: number): SplitAutoMergeResult {
+    if (!Number.isSafeInteger(auditId) || auditId <= 0) throw new Error('INVALID_SPLIT: 审计 id 非法')
+    return this.tx(() => {
+      const row = this.db.prepare('SELECT id, rule, target_entity_id, source_name, split_at FROM entity_merge_audit WHERE id = ?').get(BigInt(auditId)) as
+        { id: number | bigint; rule: string; target_entity_id: number | bigint; source_name: string; split_at: number | bigint | null } | undefined
+      if (!row) throw new Error('SPLIT_NOT_FOUND: 归并审计记录不存在')
+      if (row.rule !== 'norm-name') throw new Error('SPLIT_NOT_AUTO_MERGE: 仅自动 norm-name 归并可拆分（手动合并请用撤销）')
+      if (row.split_at !== null && row.split_at !== undefined) throw new Error('SPLIT_ALREADY_DONE: 该自动归并已拆分')
+      const targetId = Number(row.target_entity_id)
+      const target = this.getEntityById(targetId)
+      if (!target) throw new Error('ENTITY_NOT_FOUND: 目标实体不存在')
+      const alias = String(row.source_name).trim().replace(/\s+/g, ' ')
+      const norm = normName(alias)
+      if (norm === '') throw new Error('INVALID_SPLIT: 归并展示名规范化后为空')
+      // 保守校验：该名称必须仍是目标的别名（被手动移除/改名后无法可靠归属，拒绝拆分）
+      if (!this.aliasesOf(targetId).includes(alias)) {
+        throw new Error('SPLIT_SOURCE_MISSING: 该展示名已不是目标实体的别名（可能被手动移除），保守拒绝拆分')
+      }
+      // 新实体规范名：与目标规范名不同则直接复用；相同（自动归并的常态）用拆分作用域规范名，
+      // 规避 norm_name UNIQUE——作用域规范名只用于表内唯一性，检索走 FTS/别名。
+      let newNorm = norm
+      if (newNorm === target.normName || this.getEntityId(newNorm) !== undefined) {
+        newNorm = `${norm}::split#${auditId}`
+      }
+      if (this.getEntityId(newNorm) !== undefined) throw new Error('SPLIT_NAME_CONFLICT: 拆分规范名冲突（可能重复拆分）')
+      // mentions：span 原文归一化后等于该展示名的才迁移，其余保留在目标
+      const mentionRows = this.db.prepare(
+        'SELECT m.id, m.chunk_id, m.span_start, m.span_end, c.source_id, c.text FROM mention m JOIN chunk c ON c.id = m.chunk_id WHERE m.entity_id = ? ORDER BY m.id',
+      ).all(BigInt(targetId)) as Array<Record<string, unknown>>
+      const now = Date.now()
+      const res = this.db.prepare('INSERT INTO entity (norm_name, name, type, description, community_id, degree) VALUES (?, ?, ?, ?, NULL, 0)')
+        .run(newNorm, alias, target.type, null)
+      const newId = Number(res.lastInsertRowid)
+      const movedMentions: { id: number; chunkId: number }[] = []
+      for (const r of mentionRows) {
+        const spanStart = Number(r.span_start as number | bigint)
+        const spanEnd = Number(r.span_end as number | bigint)
+        const spanText = String(r.text).slice(spanStart, spanEnd)
+        if (normName(spanText) !== norm) continue
+        this.db.prepare('UPDATE mention SET entity_id = ? WHERE id = ?').run(BigInt(newId), BigInt(r.id as number | bigint))
+        movedMentions.push({ id: Number(r.id as number | bigint), chunkId: Number(r.chunk_id as number | bigint) })
+      }
+      // 别名迁移：目标移除（审计 user/remove），新实体展示名即该名称
+      this.db.prepare('DELETE FROM entity_alias WHERE entity_id = ? AND alias = ?').run(BigInt(targetId), alias)
+      this.logAliasAuditTx(targetId, alias, 'remove', 'user', now)
+      // lineage：迁移 mention 所在 chunk 的来源 → 新实体
+      this.db.prepare("INSERT OR IGNORE INTO source_derived (source_id, kind, obj_id) SELECT DISTINCT c.source_id, 'entity', ? FROM mention m JOIN chunk c ON c.id = m.chunk_id WHERE m.entity_id = ?")
+        .run(BigInt(newId), BigInt(newId))
+      this.db.prepare('INSERT INTO entity_fts (rowid, name) VALUES (?, ?)').run(BigInt(newId), alias)
+      this.rebuildEntityFtsTx(targetId)
+      this.recomputeDegreesTx()
+      const snapshot = { kind: 'norm-split', alias, targetId, newEntityId: newId, newEntityNorm: newNorm, movedMentions }
+      const auditRowId = this.insertMergeAuditTx({
+        sourceId: newId, targetId, sourceName: alias, targetName: target.name,
+        rule: 'norm-split', score: 1, at: now, snapshot,
+      })
+      this.db.prepare('UPDATE entity_merge_audit SET split_at = ? WHERE id = ?').run(BigInt(now), BigInt(auditId))
+      const audit = this.listMergeAudit(200).find(a => a.id === auditRowId) as MergeAuditEntry
+      return { audit, target: this.identityEntityOf(target), restored: this.identityEntityOf(this.getEntityById(newId) as Entity), movedMentions: movedMentions.length }
     })
   }
 
