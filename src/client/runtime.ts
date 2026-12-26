@@ -6,7 +6,7 @@
  */
 
 import type { HostBridge } from './bridge.ts'
-import { unwrap, type ClientRpc, type CreateKbInput, type EstimateView, type KbView, type Snapshot, type UpdateKbInput } from './protocol.ts'
+import { unwrap, type ClientRpc, type CreateKbInput, type EstimateView, type KbView, type ProactiveModeView, type Snapshot, type UpdateKbInput } from './protocol.ts'
 
 export const RPC_CHANNEL = '/dsh-kylin-vibe'
 
@@ -47,8 +47,12 @@ export interface KbRuntime {
   cancel(id: string): Promise<void>
   /** KB 级图谱遗忘（销毁性，调用方负责二次确认）。 */
   forgetGraph(id: string): Promise<void>
+  /** P2：只读 OKF/Markdown 导出（不经审批门；写入默认导出目录并提示路径）。 */
+  exportOkf(id: string): Promise<void>
   /** dry-run 成本估算（索引前预估卡，0207 §3.1）。 */
   estimate(id: string): Promise<EstimateView>
+  /** v0.2：自动预检全局档位/按 KB 关闭（写后刷新快照，面板显示最近检索条数）。 */
+  setProactive(patch: { mode?: ProactiveModeView; disabledKbIds?: readonly string[] }): Promise<void>
 }
 
 export interface KbRuntimeDeps {
@@ -150,7 +154,16 @@ export function createKbRuntime(deps: KbRuntimeDeps): KbRuntime {
       t('noticeIndexStartFailed')),
     cancel: (id: string) => withRefresh(() => call('cancel', { id }), t('noticeCancelled'), t('noticeCancelFailed')),
     forgetGraph: (id: string) => withRefresh(() => call('forgetGraph', { id }), t('noticeGraphForgotten'), t('noticeGraphForgetFailed')),
+    exportOkf: async (id: string): Promise<void> => {
+      try {
+        const res = await call<{ outDir: string; stats: { files: number } }>('exportOkf', { id })
+        pushNotice(t('noticeOkfExported', { path: res.outDir, files: res.stats.files }))
+      } catch (error) {
+        pushNotice(`${t('noticeOkfExportFailed')}: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    },
     estimate: (id: string) => call<EstimateView>('estimate', { id }),
+    setProactive: (patch) => withRefresh(() => call('setProactive', patch), t('noticeProactiveSaved'), t('noticeProactiveFailed')),
   }
   return runtime
 }

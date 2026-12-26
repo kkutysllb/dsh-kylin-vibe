@@ -1,0 +1,509 @@
+{
+  "version": 1,
+  "name": "real-corpus-chunk-gold-v1",
+  "frozenAt": "2026-12-26",
+  "corpus": "tests/eval/retrieval/corpus-real (README + docs/01-tech + docs/02-design + docs/03-plan/0301-0312 + release/v0.2.0)",
+  "annotation": "Author-annotated chunk-level gold from frozen real project documentation; evidence quotes require exact substring in the named gold chunk. No system output was used to choose gold. 30 queries = 10 direct + 8 paraphrase + 6 multi-chunk + 6 negative.",
+  "queries": [
+    {
+      "id": "RD01",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "在 0308 实施记录里，没有已保存 proactive.json 设置时 proactiveMode 的默认档位是什么？",
+      "gold": [
+        "docs/03-plan/0308-默认evidence实施记录.md#1-40"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0308-默认evidence实施记录.md#1-40",
+          "quote": "evidence（新默认）"
+        }
+      ],
+      "rationale": "0308 §1 生效语义表首行。"
+    },
+    {
+      "id": "RD02",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "0311 记录的 schema v3 新增了哪两张审计表？",
+      "gold": [
+        "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+          "quote": "entity_merge_audit"
+        },
+        {
+          "key": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+          "quote": "alias_audit"
+        }
+      ],
+      "rationale": "0311 §1 数据模型。"
+    },
+    {
+      "id": "RD03",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "0312 对 relates_to 关系在 PPR 中的降权因子是多少？",
+      "gold": [
+        "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37",
+          "quote": "RELATES_TO_PPR_FACTOR = 0.25"
+        }
+      ],
+      "rationale": "0312 §1.2 三元组过滤。"
+    },
+    {
+      "id": "RD04",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "chunk 节点在 PPR 中用什么 ID 形式与实体节点隔离？",
+      "gold": [
+        "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37",
+          "quote": "-chunkId"
+        }
+      ],
+      "rationale": "0312 §1.1 负 ID 隔离。"
+    },
+    {
+      "id": "RD05",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "OKF 导出的默认目录命名规则是什么？",
+      "gold": [
+        "docs/03-plan/0310-P1P2第二切片-OKF-Markdown只读导出.md#1-63"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0310-P1P2第二切片-OKF-Markdown只读导出.md#1-63",
+          "quote": "exports/okf-<kb-safe-stem>-<generatedAt>"
+        }
+      ],
+      "rationale": "0310 §1.1 文件树说明。"
+    },
+    {
+      "id": "RD06",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "在 0309 的 forget dry-run 说明里，这个模式的副作用与审批要求是什么？",
+      "gold": [
+        "docs/03-plan/0309-P1P2第一切片-来源lineage与知识缺口.md#39-71"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0309-P1P2第一切片-来源lineage与知识缺口.md#39-71",
+          "quote": "零副作用、无需审批"
+        }
+      ],
+      "rationale": "0309 §1.3 标题与字段。"
+    },
+    {
+      "id": "RD07",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "0206 评测体系设计中，门槛 3 对 traversal 精确率与召回率的要求是多少？",
+      "gold": [
+        "docs/02-design/0206-评测体系设计.md#1-56"
+      ],
+      "evidence": [
+        {
+          "key": "docs/02-design/0206-评测体系设计.md#1-56",
+          "quote": "精确率 ≥ 0.80 且召回率 ≥ 0.70"
+        }
+      ],
+      "rationale": "0206 §2 门槛 3。"
+    },
+    {
+      "id": "RD08",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "0105 调研里 GraphRAG-Bench 对图 RAG 与 vanilla RAG 的结论是什么？",
+      "gold": [
+        "docs/01-tech/0105-全网知识图谱与知识库插件调研.md#256-283"
+      ],
+      "evidence": [
+        {
+          "key": "docs/01-tech/0105-全网知识图谱与知识库插件调研.md#256-283",
+          "quote": "GraphRAG-Bench 指出很多真实任务上图 RAG 不如 vanilla RAG"
+        }
+      ],
+      "rationale": "0105 §7 反证第 1 条。"
+    },
+    {
+      "id": "RD09",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "0202 数据模型中社区表的 fingerprint 字段注释说明它是什么、用于什么？",
+      "gold": [
+        "docs/02-design/0202-数据模型与存储设计.md#98-188"
+      ],
+      "evidence": [
+        {
+          "key": "docs/02-design/0202-数据模型与存储设计.md#98-188",
+          "quote": "成员集合 hash，摘要缓存失效判断"
+        }
+      ],
+      "rationale": "0202 community 表 DDL。"
+    },
+    {
+      "id": "RD10",
+      "bucket": "direct",
+      "answerable": true,
+      "question": "README 的「用起来」部分说明，非交互会话里 graphrag_index 审批被自动拒绝时应改用哪些入口或配置？",
+      "gold": [
+        "README.md#19-42"
+      ],
+      "evidence": [
+        {
+          "key": "README.md#19-42",
+          "quote": "面板「索引」"
+        },
+        {
+          "key": "README.md#19-42",
+          "quote": "mutatingApproval"
+        }
+      ],
+      "rationale": "README 三条入口第 1 条。"
+    },
+    {
+      "id": "RP01",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "给实体补上同义词或旧称后，不重写原文档也能让它参与检索吗？0311 的实现怎么做到？",
+      "gold": [
+        "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+          "quote": "成功即重建实体 FTS 行"
+        }
+      ],
+      "rationale": "0311 §1 别名管理 FTS 即时重建。"
+    },
+    {
+      "id": "RP02",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "0102 的证据纪律为什么要求最终引用回到原文片段，而不能只依赖自动生成的社区摘要？",
+      "gold": [
+        "docs/01-tech/0102-GraphRAG技术原理与检索策略.md#71-100"
+      ],
+      "evidence": [
+        {
+          "key": "docs/01-tech/0102-GraphRAG技术原理与检索策略.md#71-100",
+          "quote": "图谱只导航，原文才举证"
+        }
+      ],
+      "rationale": "0102 §4.3 证据纪律。"
+    },
+    {
+      "id": "RP03",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "手动合并两个实体后，如果后来又改了别名或重跑了抽取，之前那次合并还能一键撤回吗？",
+      "gold": [
+        "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+        "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#71-99"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+          "quote": "后续任何图变更都会使旧快照失效"
+        },
+        {
+          "key": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#71-99",
+          "quote": "任何后续图/别名变更都会使快照失效"
+        }
+      ],
+      "rationale": "0311 设计语义 + 限制说明。"
+    },
+    {
+      "id": "RP04",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "0312 怎样压低泛泛的 relates_to 关系对传播排序的影响，同时又不把它们从数据库或关系展示中删掉？",
+      "gold": [
+        "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37",
+        "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#35-73"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37",
+          "quote": "标记"
+        },
+        {
+          "key": "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#35-73",
+          "quote": "展示层不隐藏"
+        }
+      ],
+      "rationale": "0312 §1.2 降权非删除 + §3 展示限制。"
+    },
+    {
+      "id": "RP05",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "源文件被停用或删除后，它段落里的实体提及还会把实体拉进 PPR 传播吗？",
+      "gold": [
+        "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37",
+          "quote": "WHERE s.state NOT IN ('disabled','deleted')"
+        }
+      ],
+      "rationale": "0312 mentionPairs 查询排除 disabled/deleted 来源。"
+    },
+    {
+      "id": "RP06",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "无人值守的子代理会话里直接调用索引工具为什么会被拒绝，有什么不改沙箱权限的替代做法？",
+      "gold": [
+        "README.md#19-42"
+      ],
+      "evidence": [
+        {
+          "key": "README.md#19-42",
+          "quote": "自动拒绝"
+        }
+      ],
+      "rationale": "README 非交互会话审批自动拒绝、面板索引/配置出路。"
+    },
+    {
+      "id": "RP07",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "README 为什么把 runtime Skill graphrag-playbook 改成默认不注册的 opt-in？",
+      "gold": [
+        "README.md#19-42"
+      ],
+      "evidence": [
+        {
+          "key": "README.md#19-42",
+          "quote": "0304 实测默认暴露会被自动加载、增加步骤/token 且无正确率收益，故改为 opt-in"
+        }
+      ],
+      "rationale": "README 自动预检段 opt-in 依据。"
+    },
+    {
+      "id": "RP08",
+      "bucket": "paraphrase",
+      "answerable": true,
+      "question": "想查看累计 LLM token 成本或索引器配置是否漂移，README 说统一用哪个工具查询？",
+      "gold": [
+        "README.md#1-19",
+        "README.md#19-42"
+      ],
+      "evidence": [
+        {
+          "key": "README.md#1-19",
+          "quote": "configStale"
+        },
+        {
+          "key": "README.md#19-42",
+          "quote": "统一用 `graphrag_status` 查"
+        }
+      ],
+      "rationale": "README 状态与触达层说明。"
+    },
+    {
+      "id": "RM01",
+      "bucket": "multi_chunk",
+      "answerable": true,
+      "question": "按 0309、0310、0311 三份切片记录，各自新增了什么来源、导出或审计能力？",
+      "gold": [
+        "docs/03-plan/0309-P1P2第一切片-来源lineage与知识缺口.md#1-39",
+        "docs/03-plan/0310-P1P2第二切片-OKF-Markdown只读导出.md#1-63",
+        "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0309-P1P2第一切片-来源lineage与知识缺口.md#1-39",
+          "quote": "SCHEMA_VERSION = 2"
+        },
+        {
+          "key": "docs/03-plan/0310-P1P2第二切片-OKF-Markdown只读导出.md#1-63",
+          "quote": "OKF/Markdown 可携带导出"
+        },
+        {
+          "key": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+          "quote": "SCHEMA_VERSION = 3"
+        }
+      ],
+      "rationale": "三个切片的标题/首段与数据模型。"
+    },
+    {
+      "id": "RM02",
+      "bucket": "multi_chunk",
+      "answerable": true,
+      "question": "0307 三场景复验的一页结论是什么，0308 记录的无已保存设置默认档如何变化？",
+      "gold": [
+        "docs/03-plan/0307-默认evidence三场景复验报告.md#19-41",
+        "docs/03-plan/0308-默认evidence实施记录.md#1-40"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0307-默认evidence三场景复验报告.md#19-41",
+          "quote": "三类复验全部通过"
+        },
+        {
+          "key": "docs/03-plan/0308-默认evidence实施记录.md#1-40",
+          "quote": "把无保存设置时的默认档从 `off` 改为 `evidence`"
+        }
+      ],
+      "rationale": "0307 §1 一页结论 + 0308 依据。"
+    },
+    {
+      "id": "RM03",
+      "bucket": "multi_chunk",
+      "answerable": true,
+      "question": "0311 的别名管理与 0312 的 chunk 节点 PPR 如何配合，使只命中别名的查询经共现段落找回证据？",
+      "gold": [
+        "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+        "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+          "quote": "成功即重建实体 FTS 行"
+        },
+        {
+          "key": "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37",
+          "quote": "别名种子"
+        }
+      ],
+      "rationale": "0311 别名 FTS 种子 + 0312 chunk 节点传播。"
+    },
+    {
+      "id": "RM04",
+      "bucket": "multi_chunk",
+      "answerable": true,
+      "question": "从 0102 的技术路线到 0105 的 P1 调研建议，PPR 与 chunk 的图角色发生了什么变化？",
+      "gold": [
+        "docs/01-tech/0102-GraphRAG技术原理与检索策略.md#1-71",
+        "docs/01-tech/0105-全网知识图谱与知识库插件调研.md#128-149"
+      ],
+      "evidence": [
+        {
+          "key": "docs/01-tech/0102-GraphRAG技术原理与检索策略.md#1-71",
+          "quote": "查询排序用 **PPR（Personalized PageRank）**"
+        },
+        {
+          "key": "docs/01-tech/0105-全网知识图谱与知识库插件调研.md#128-149",
+          "quote": "PPR 只在实体节点；chunk 是检索后补；无 triple filtering；无别名扩展"
+        }
+      ],
+      "rationale": "0102 原路线 + 0105 P1 建议建 chunk 节点/提及边。"
+    },
+    {
+      "id": "RM05",
+      "bucket": "multi_chunk",
+      "answerable": true,
+      "question": "0206 的门槛 2 与门槛 3 分别要求什么，对应 0203 查询管线里的哪两种模式？",
+      "gold": [
+        "docs/02-design/0206-评测体系设计.md#1-56",
+        "docs/02-design/0203-核心引擎管线设计.md#72-160"
+      ],
+      "evidence": [
+        {
+          "key": "docs/02-design/0206-评测体系设计.md#1-56",
+          "quote": "门槛 2（global 绝对差）"
+        },
+        {
+          "key": "docs/02-design/0203-核心引擎管线设计.md#72-160",
+          "quote": "### 2.2 global 模式"
+        },
+        {
+          "key": "docs/02-design/0203-核心引擎管线设计.md#72-160",
+          "quote": "### 2.3 traversal 模式"
+        }
+      ],
+      "rationale": "0206 门槛 2/3 + 0203 查询三模式。"
+    },
+    {
+      "id": "RM06",
+      "bucket": "multi_chunk",
+      "answerable": true,
+      "question": "从 0304 的 30 题评测到 0305 的新文案复测，runtime Skill 的处理建议与 evidence 的结论分别是什么？",
+      "gold": [
+        "docs/03-plan/0304-v0.2主动预检评测报告.md#12-33",
+        "docs/03-plan/0305-新文案复测报告.md#12-28"
+      ],
+      "evidence": [
+        {
+          "key": "docs/03-plan/0304-v0.2主动预检评测报告.md#12-33",
+          "quote": "建议把 runtime Skill 改成可配置/默认关"
+        },
+        {
+          "key": "docs/03-plan/0305-新文案复测报告.md#12-28",
+          "quote": "evidence 新文案明显有效"
+        }
+      ],
+      "rationale": "0304 §1 结论 + 0305 §1 结论。"
+    },
+    {
+      "id": "RN01",
+      "bucket": "negative",
+      "answerable": false,
+      "question": "公司季度差旅报销需要哪些发票材料？",
+      "gold": [],
+      "evidence": [],
+      "rationale": "语料为 GraphRAG 插件设计/评测文档，不含财务报销制度。"
+    },
+    {
+      "id": "RN02",
+      "bucket": "negative",
+      "answerable": false,
+      "question": "如何用 Kubernetes Ingress 配置 Let’s Encrypt 自动续期证书？",
+      "gold": [],
+      "evidence": [],
+      "rationale": "语料不含 Kubernetes Ingress 运维教程。"
+    },
+    {
+      "id": "RN03",
+      "bucket": "negative",
+      "answerable": false,
+      "question": "Rust 借用检查器如何证明异步函数中引用的生命周期？",
+      "gold": [],
+      "evidence": [],
+      "rationale": "语料不含 Rust 编译器/异步生命周期内容（仅讨论语言选型 TS）。"
+    },
+    {
+      "id": "RN04",
+      "bucket": "negative",
+      "answerable": false,
+      "question": "GraphRAG 插件的 iOS 客户端最低支持哪个系统版本？",
+      "gold": [],
+      "evidence": [],
+      "rationale": "插件只面向 DSH/QiLin 宿主与 Web 面板，无 iOS 客户端。"
+    },
+    {
+      "id": "RN05",
+      "bucket": "negative",
+      "answerable": false,
+      "question": "2026 年双十一大促期间订单中台的实时交易额是多少？",
+      "gold": [],
+      "evidence": [],
+      "rationale": "语料仅有订单中台架构与历史事故说明，无 2026 双十一交易额数据。"
+    },
+    {
+      "id": "RN06",
+      "bucket": "negative",
+      "answerable": false,
+      "question": "灯塔工厂的供应链碳排放在欧盟 CBAM 中如何申报？",
+      "gold": [],
+      "evidence": [],
+      "rationale": "语料不含碳排/CBAM 申报规则。"
+    }
+  ]
+}

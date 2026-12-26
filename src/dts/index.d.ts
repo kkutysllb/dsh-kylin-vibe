@@ -25,7 +25,7 @@ export interface IndexOptions {
 
 export interface QueryInput {
   readonly question: string
-  readonly mode: 'local' | 'global'
+  readonly mode: 'local' | 'global' | 'auto'
   readonly maxTokens?: number
   readonly topK?: number
 }
@@ -69,6 +69,8 @@ export interface IndexStatus {
   readonly staleness: { readonly changedSinceIndex: number }
   readonly llmAvailable: boolean
   readonly kbsOverview: readonly { readonly name: string; readonly filesIndexed: number; readonly entities: number; readonly lastIndexAt: number | null }[]
+  readonly cost?: { readonly llmCalls: number; readonly tokensIn: number; readonly tokensOut: number; readonly batches: number; readonly failedBatches: number; readonly abortedBatches: number; readonly lastBatchAt: number | null }
+  readonly indexer?: { readonly version: string; readonly configHash: string; readonly codeExtract: 'llm' | 'hybrid' | 'deterministic'; readonly lastDeterministicFiles: number; readonly recordedAt: number | null; readonly currentConfigHash?: string; readonly configStale?: boolean }
 }
 
 export interface IndexReport {
@@ -77,6 +79,16 @@ export interface IndexReport {
   readonly cost: { readonly llmCalls: number; readonly tokensIn: number; readonly tokensOut: number }
   readonly quarantined: number
   readonly aborted: boolean
+  readonly deterministicFiles?: number
+}
+
+export type ProactiveMode = 'off' | 'hint' | 'evidence'
+
+export interface ProactiveStats {
+  readonly settings: { readonly mode: ProactiveMode; readonly disabledKbIds: readonly string[] }
+  readonly last: Record<string, unknown> | null
+  readonly recent: readonly Record<string, unknown>[]
+  readonly totals: { readonly attempts: number; readonly withResults: number; readonly hints: number; readonly evidence: number }
 }
 
 export type ForgetTarget =
@@ -107,6 +119,10 @@ export interface GraphRagProvider {
   traverse(target: KbRef | undefined, t: TraverseInput, cwd?: string): Promise<Subgraph>
   forget(target: KbRef | undefined, inner: ForgetTarget, cwd?: string): Promise<ForgetReport>
   estimate(target: KbRef | undefined, opts: IndexOptions, cwd?: string): { readonly files: number; readonly estCalls: number }
+  /** v0.2 触达层（可选；缺席时工具/面板降级）。 */
+  proactiveStats?(): ProactiveStats
+  setProactiveSettings?(patch: { readonly mode?: ProactiveMode; readonly disabledKbIds?: readonly string[] }): ProactiveStats
+  proactivePrecheck?(input: { readonly cwd: string; readonly question: string; readonly intent?: string; readonly intentLabel?: string; readonly sessionId?: string }): Promise<{ readonly triggered: boolean; readonly [k: string]: unknown }>
   [key: string]: unknown
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-kylin-vibe",
-  "version": "0.1.11",
+  "version": "0.2.0",
   "description": "DSH/QiLin 双引擎 GraphRAG 插件：把显式授权的本地语料增量索引成知识图谱（实体-关系-社区），以 agent 工具形式暴露，供模型在任务执行中做关系性/全局性推理检索",
   "license": "MIT",
   "type": "module",
@@ -80,6 +80,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --import ./tests/register-dsh-stubs.mjs --import tsx --test 'tests/**/*.test.ts'",
     "eval": "tsx tests/eval/run.ts",
+    "bench:retrieval": "tsx tests/eval/retrieval/bench-chunk-ppr.ts",
+    "bench:real": "tsx tests/eval/retrieval/bench-real.ts",
+    "bench:large": "node --expose-gc --import tsx tests/eval/retrieval/bench-large.ts",
     "check": "npm run typecheck && npm run test && npm run build && npm run smoke",
     "prepack": "npm run check",
     "fixtures:gen": "tsx scripts/gen-fixtures.ts",

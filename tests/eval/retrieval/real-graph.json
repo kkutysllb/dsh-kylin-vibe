@@ -1,0 +1,473 @@
+{
+  "version": 1,
+  "description": "Deterministic concept graph over frozen real docs: curated entity glossary/aliases + deterministic same-chunk co-occurrence relates_to edges + curated typed relations with exact evidence quotes (not LLM-extracted).",
+  "entities": [
+    {
+      "name": "GraphRAG",
+      "type": "concept",
+      "aliases": [
+        "GraphRAG"
+      ]
+    },
+    {
+      "name": "PPR",
+      "type": "concept",
+      "aliases": [
+        "PPR",
+        "Personalized PageRank"
+      ]
+    },
+    {
+      "name": "知识图谱",
+      "type": "concept",
+      "aliases": [
+        "知识图谱"
+      ]
+    },
+    {
+      "name": "FTS5",
+      "type": "concept",
+      "aliases": [
+        "FTS5",
+        "FTS"
+      ]
+    },
+    {
+      "name": "SQLite",
+      "type": "external_dependency",
+      "aliases": [
+        "SQLite",
+        "node:sqlite"
+      ]
+    },
+    {
+      "name": "schema_version",
+      "type": "config",
+      "aliases": [
+        "schema_version",
+        "schema v2",
+        "schema v3",
+        "SCHEMA_VERSION"
+      ]
+    },
+    {
+      "name": "实体",
+      "type": "concept",
+      "aliases": [
+        "实体"
+      ]
+    },
+    {
+      "name": "关系",
+      "type": "concept",
+      "aliases": [
+        "关系"
+      ]
+    },
+    {
+      "name": "社区摘要",
+      "type": "concept",
+      "aliases": [
+        "社区摘要",
+        "community_summary"
+      ]
+    },
+    {
+      "name": "来源 lineage",
+      "type": "concept",
+      "aliases": [
+        "来源 lineage",
+        "source_derived",
+        "lineage"
+      ]
+    },
+    {
+      "name": "别名",
+      "type": "concept",
+      "aliases": [
+        "别名",
+        "entity_alias"
+      ]
+    },
+    {
+      "name": "合并审计",
+      "type": "concept",
+      "aliases": [
+        "合并审计",
+        "entity_merge_audit",
+        "归并审计"
+      ]
+    },
+    {
+      "name": "chunk 节点",
+      "type": "concept",
+      "aliases": [
+        "chunk 节点",
+        "段落节点",
+        "chunk节点"
+      ]
+    },
+    {
+      "name": "三元组过滤",
+      "type": "concept",
+      "aliases": [
+        "三元组过滤",
+        "triple filtering",
+        "三元组权重"
+      ]
+    },
+    {
+      "name": "proactive预检",
+      "type": "concept",
+      "aliases": [
+        "proactive预检",
+        "自动预检",
+        "proactiveMode",
+        "预检"
+      ]
+    },
+    {
+      "name": "hint",
+      "type": "concept",
+      "aliases": [
+        "hint",
+        "轻量提示"
+      ]
+    },
+    {
+      "name": "evidence",
+      "type": "concept",
+      "aliases": [
+        "evidence",
+        "附证据"
+      ]
+    },
+    {
+      "name": "OKF",
+      "type": "concept",
+      "aliases": [
+        "OKF",
+        "OKF/Markdown"
+      ]
+    },
+    {
+      "name": "graphrag_query",
+      "type": "api",
+      "aliases": [
+        "graphrag_query"
+      ]
+    },
+    {
+      "name": "graphrag_graph",
+      "type": "api",
+      "aliases": [
+        "graphrag_graph"
+      ]
+    },
+    {
+      "name": "graphrag_status",
+      "type": "api",
+      "aliases": [
+        "graphrag_status"
+      ]
+    },
+    {
+      "name": "graphrag_index",
+      "type": "api",
+      "aliases": [
+        "graphrag_index"
+      ]
+    },
+    {
+      "name": "graphrag_forget",
+      "type": "api",
+      "aliases": [
+        "graphrag_forget"
+      ]
+    },
+    {
+      "name": "GraphRagProvider",
+      "type": "type",
+      "aliases": [
+        "GraphRagProvider"
+      ]
+    },
+    {
+      "name": "GraphRagError",
+      "type": "class",
+      "aliases": [
+        "GraphRagError"
+      ]
+    },
+    {
+      "name": "runtime Skill",
+      "type": "concept",
+      "aliases": [
+        "graphrag-playbook",
+        "playbookSkill",
+        "runtime Skill"
+      ]
+    },
+    {
+      "name": "评测门槛",
+      "type": "concept",
+      "aliases": [
+        "门槛 1",
+        "门槛 2",
+        "门槛 3",
+        "冻结评测集"
+      ]
+    },
+    {
+      "name": "三模式检索",
+      "type": "concept",
+      "aliases": [
+        "local 模式",
+        "global 模式",
+        "traversal 模式",
+        "三模式"
+      ]
+    },
+    {
+      "name": "bi-temporal",
+      "type": "concept",
+      "aliases": [
+        "bi-temporal",
+        "双时态"
+      ]
+    }
+  ],
+  "typedRelations": [
+    {
+      "src": "GraphRAG",
+      "dst": "PPR",
+      "type": "uses",
+      "confidence": 0.9,
+      "chunk": "docs/01-tech/0102-GraphRAG技术原理与检索策略.md#1-71",
+      "quote": "查询排序用 **PPR（Personalized PageRank）**"
+    },
+    {
+      "src": "GraphRAG",
+      "dst": "FTS5",
+      "type": "uses",
+      "confidence": 0.9,
+      "chunk": "docs/01-tech/0102-GraphRAG技术原理与检索策略.md#1-71",
+      "quote": "词法召回用 SQLite **FTS5** 兜底"
+    },
+    {
+      "src": "GraphRAG",
+      "dst": "知识图谱",
+      "type": "uses",
+      "confidence": 0.85,
+      "chunk": "README.md#1-19",
+      "quote": "增量索引成知识图谱"
+    },
+    {
+      "src": "GraphRAG",
+      "dst": "SQLite",
+      "type": "uses",
+      "confidence": 0.85,
+      "chunk": "docs/01-tech/0105-全网知识图谱与知识库插件调研.md#28-48",
+      "quote": "SQLite + FTS5"
+    },
+    {
+      "src": "GraphRAG",
+      "dst": "实体",
+      "type": "defines",
+      "confidence": 0.85,
+      "chunk": "docs/02-design/0203-核心引擎管线设计.md#72-160",
+      "quote": "阶段 E：实体归并与边聚合"
+    },
+    {
+      "src": "GraphRAG",
+      "dst": "关系",
+      "type": "defines",
+      "confidence": 0.85,
+      "chunk": "docs/02-design/0203-核心引擎管线设计.md#72-160",
+      "quote": "关系 upsert"
+    },
+    {
+      "src": "知识图谱",
+      "dst": "社区摘要",
+      "type": "uses",
+      "confidence": 0.8,
+      "chunk": "docs/01-tech/0105-全网知识图谱与知识库插件调研.md#28-48",
+      "quote": "社区摘要"
+    },
+    {
+      "src": "chunk 节点",
+      "dst": "PPR",
+      "type": "uses",
+      "confidence": 0.9,
+      "chunk": "docs/01-tech/0105-全网知识图谱与知识库插件调研.md#128-149",
+      "quote": "段落节点入图 + PPR + 三元组过滤"
+    },
+    {
+      "src": "三元组过滤",
+      "dst": "PPR",
+      "type": "uses",
+      "confidence": 0.9,
+      "chunk": "docs/01-tech/0105-全网知识图谱与知识库插件调研.md#128-149",
+      "quote": "三元组过滤"
+    },
+    {
+      "src": "三元组过滤",
+      "dst": "关系",
+      "type": "uses",
+      "confidence": 0.85,
+      "chunk": "docs/03-plan/0312-P1P2第四切片-chunk节点入PPR与三元组过滤.md#1-37",
+      "quote": "三元组过滤 / 降权"
+    },
+    {
+      "src": "schema_version",
+      "dst": "合并审计",
+      "type": "defines",
+      "confidence": 0.9,
+      "chunk": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+      "quote": "schema v3"
+    },
+    {
+      "src": "合并审计",
+      "dst": "实体",
+      "type": "uses",
+      "confidence": 0.85,
+      "chunk": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+      "quote": "entity_merge_audit"
+    },
+    {
+      "src": "合并审计",
+      "dst": "别名",
+      "type": "uses",
+      "confidence": 0.85,
+      "chunk": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+      "quote": "源实体的别名与展示名加入目标别名"
+    },
+    {
+      "src": "别名",
+      "dst": "FTS5",
+      "type": "uses",
+      "confidence": 0.9,
+      "chunk": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#1-36",
+      "quote": "重建实体 FTS 行"
+    },
+    {
+      "src": "来源 lineage",
+      "dst": "SQLite",
+      "type": "uses",
+      "confidence": 0.85,
+      "chunk": "docs/03-plan/0309-P1P2第一切片-来源lineage与知识缺口.md#1-39",
+      "quote": "source_derived"
+    },
+    {
+      "src": "OKF",
+      "dst": "来源 lineage",
+      "type": "uses",
+      "confidence": 0.85,
+      "chunk": "docs/03-plan/0310-P1P2第二切片-OKF-Markdown只读导出.md#61-103",
+      "quote": "sources"
+    },
+    {
+      "src": "OKF",
+      "dst": "别名",
+      "type": "uses",
+      "confidence": 0.85,
+      "chunk": "docs/03-plan/0310-P1P2第二切片-OKF-Markdown只读导出.md#61-103",
+      "quote": "aliasesOf"
+    },
+    {
+      "src": "graphrag_query",
+      "dst": "GraphRagProvider",
+      "type": "calls",
+      "confidence": 0.85,
+      "chunk": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#32-73",
+      "quote": "GraphRagProvider"
+    },
+    {
+      "src": "graphrag_index",
+      "dst": "GraphRagProvider",
+      "type": "calls",
+      "confidence": 0.85,
+      "chunk": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#32-73",
+      "quote": "GraphRagProvider"
+    },
+    {
+      "src": "graphrag_forget",
+      "dst": "GraphRagProvider",
+      "type": "calls",
+      "confidence": 0.85,
+      "chunk": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#32-73",
+      "quote": "GraphRagProvider"
+    },
+    {
+      "src": "graphrag_status",
+      "dst": "GraphRagProvider",
+      "type": "calls",
+      "confidence": 0.85,
+      "chunk": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#32-73",
+      "quote": "GraphRagProvider"
+    },
+    {
+      "src": "GraphRagProvider",
+      "dst": "SQLite",
+      "type": "uses",
+      "confidence": 0.85,
+      "chunk": "README.md#1-19",
+      "quote": "SQLite"
+    },
+    {
+      "src": "proactive预检",
+      "dst": "evidence",
+      "type": "uses",
+      "confidence": 0.8,
+      "chunk": "docs/03-plan/0303-v0.2实施记录与验收.md#25-40",
+      "quote": "自动预检"
+    },
+    {
+      "src": "proactive预检",
+      "dst": "hint",
+      "type": "uses",
+      "confidence": 0.8,
+      "chunk": "docs/03-plan/0303-v0.2实施记录与验收.md#25-40",
+      "quote": "轻量提示"
+    },
+    {
+      "src": "runtime Skill",
+      "dst": "proactive预检",
+      "type": "relates_to",
+      "confidence": 0.7,
+      "chunk": "docs/03-plan/0303-v0.2实施记录与验收.md#1-25",
+      "quote": "runtime Skill"
+    },
+    {
+      "src": "GraphRagError",
+      "dst": "GraphRagProvider",
+      "type": "relates_to",
+      "confidence": 0.7,
+      "chunk": "docs/03-plan/0311-P1P2第三切片-别名与合并审计管理.md#32-73",
+      "quote": "GraphRagError"
+    },
+    {
+      "src": "bi-temporal",
+      "dst": "关系",
+      "type": "relates_to",
+      "confidence": 0.7,
+      "chunk": "docs/01-tech/0105-全网知识图谱与知识库插件调研.md#128-149",
+      "quote": "边级时序有效性（bi-temporal）"
+    },
+    {
+      "src": "评测门槛",
+      "dst": "三模式检索",
+      "type": "relates_to",
+      "confidence": 0.75,
+      "chunk": "docs/02-design/0206-评测体系设计.md#1-56",
+      "quote": "门槛 3"
+    }
+  ],
+  "cooccurrence": {
+    "type": "relates_to",
+    "confidence": 0.5,
+    "maxEntitiesPerChunk": 10,
+    "maxPairsPerChunk": 12,
+    "minSharedChunks": 1
+  }
+}

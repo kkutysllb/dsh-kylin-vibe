@@ -7,6 +7,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import { unwrap, type CommunityView, type EntityCard, type EvidenceTextResult, type HealthReport, type KnowledgeSource, type ReviewSample } from './protocol.ts'
+import { IdentityTab } from './identity.tsx'
 import type { KbRuntime, Translate } from './runtime.ts'
 import { RPC_CHANNEL } from './runtime.ts'
 import { formatTime } from './view.tsx'
@@ -58,7 +59,7 @@ function ChunkText(props: { readonly text: string; readonly t: Translate }): Rea
   )
 }
 
-type TabKind = 'browse' | 'review' | 'recall' | 'health' | 'manage'
+type TabKind = 'browse' | 'review' | 'recall' | 'health' | 'identity' | 'manage'
 
 export function BrowseReviewView(props: { readonly runtime: KbRuntime; readonly t: Translate; readonly kbId: string; readonly roots: readonly string[] }): React.ReactElement {
   const { runtime, t, kbId, roots } = props
@@ -68,6 +69,7 @@ export function BrowseReviewView(props: { readonly runtime: KbRuntime; readonly 
     { kind: 'review', label: t('tabReview') },
     { kind: 'recall', label: t('tabRecall') },
     { kind: 'health', label: t('tabHealth') },
+    { kind: 'identity', label: t('tabIdentity') },
     { kind: 'manage', label: t('tabManage') },
   ]
   return (
@@ -81,6 +83,7 @@ export function BrowseReviewView(props: { readonly runtime: KbRuntime; readonly 
       {tab === 'review' && <ReviewTab runtime={runtime} t={t} kbId={kbId} />}
       {tab === 'recall' && <RecallTab runtime={runtime} t={t} kbId={kbId} />}
       {tab === 'health' && <HealthTab runtime={runtime} t={t} kbId={kbId} />}
+      {tab === 'identity' && <IdentityTab runtime={runtime} t={t} kbId={kbId} />}
       {tab === 'manage' && <ManageTab runtime={runtime} t={t} kbId={kbId} roots={roots} />}
     </div>
   )

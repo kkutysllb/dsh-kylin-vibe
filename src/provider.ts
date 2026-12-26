@@ -5,14 +5,22 @@
  * 不触碰工具面（tool.ts）。
  */
 
+import { createHash } from 'node:crypto'
 import { copyFileSync, mkdirSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, resolve as resolvePath } from 'node:path'
 
 import { llmCompleterOf, llmServiceOf, loadLastRoute, resolveDataDir, saveLastRoute, visionCompleterOf, watchSessionRoutes, type SessionRouteWatcher } from './adapter.ts'
 import { estimateTokens } from './core/chunker.ts'
 import type { ChunkOptions } from './core/chunker.ts'
 import { extractChunk, type LlmCompleter, type VisionCompleter } from './core/extractor.ts'
-import { runIngest, type CommunitySummarizer, type IngestConfig } from './core/ingest.ts'
+import { runIngest, type CodeExtractMode, type CommunitySummarizer, type IngestConfig } from './core/ingest.ts'
+import { routeQueryMode } from './core/query-router.ts'
+import { buildOkfBundle } from './core/okf.ts'
+import {
+  DEFAULT_PROACTIVE_MODE, effectiveProactiveMode, isProactiveMode, normalizeProactiveSettings,
+  type ProactiveEvent, type ProactiveMode, type ProactivePrecheckInput, type ProactivePrecheckResult,
+  type ProactiveSetPatch, type ProactiveSettings, type ProactiveStats, type ProactiveTotals,
+} from './core/proactive.ts'
 import { extractTerms } from './core/lexical.ts'
 import { KbRegistry, migrateLegacyWorkspaces } from './core/kb.ts'
 import { SqliteGraphStore } from './core/graphstore.ts'
@@ -20,8 +28,9 @@ import { diffAgainstIndex, scanRoots } from './core/scanner.ts'
 import { lexicalGlobalScorer, searchGlobal, searchLocal, searchTraversal, type GlobalScorer } from './core/search.ts'
 import {
   GraphRagError,
-  type EvidencePack, type ForgetReport, type ForgetTarget, type IndexProgress,
-  type KnowledgeBase, type IndexReport, type IndexStatus, type Subgraph,
+  type AliasMutationResult, type EvidencePack, type ForgetOptions, type ForgetReport, type ForgetTarget, type IdentityOverview, type IndexCostSummary, type IndexerInfo, type KnowledgeGaps,
+  type MergeEntitiesResult, type OkfExportOptions, type OkfExportResult, type UndoMergeResult,
+  type IndexProgress, type KnowledgeBase, type IndexReport, type IndexStatus, type Subgraph,
 } from './core/types.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { GraphRagServiceImpl, type EntityCard, type GraphRagProvider, type HealthReport, type IndexOptions, type KbRef, type QueryInput, type ReviewSample, type TraverseInput } from './index.ts'
@@ -38,6 +47,10 @@ export interface ProviderConfigInput {
   readonly community?: { readonly recomputeThreshold?: number }
   readonly chunk?: ChunkOptions
   readonly retry?: { readonly rateLimitRetries?: number; readonly baseDelayMs?: number }
+  /** v0.2：代码文件抽取策略（llm|hybrid|deterministic，缺省 hybrid）。 */
+  readonly codeExtract?: unknown
+  /** v0.2：自动预检初始档位（off|hint|evidence，缺省 off；面板持久化设置优先）。 */
+  readonly proactiveMode?: unknown
   /** 配置声明的知识库（托管库：面板只读）。 */
   readonly kbs?: readonly {
     readonly name?: unknown
@@ -54,6 +67,8 @@ export interface ProviderConfig {
   readonly community: { readonly recomputeThreshold: number }
   readonly chunk?: ChunkOptions
   readonly retry: { readonly rateLimitRetries: number; readonly baseDelayMs: number }
+  readonly codeExtract: CodeExtractMode
+  readonly proactiveMode: ProactiveMode
 }
 
 /** 抽取模型彻底无来源（显式配置与会话路由跟随都落空）时的错误指引：
@@ -84,8 +99,13 @@ export function clampConfig(raw: ProviderConfigInput, env: NodeJS.ProcessEnv = p
       rateLimitRetries: Math.trunc(clampNum(raw.retry?.rateLimitRetries, 0, 5, 3)),
       baseDelayMs: Math.trunc(clampNum(raw.retry?.baseDelayMs, 0, 30_000, 500)),
     },
+    codeExtract: raw.codeExtract === 'llm' || raw.codeExtract === 'deterministic' || raw.codeExtract === 'hybrid' ? raw.codeExtract : 'hybrid',
+    proactiveMode: isProactiveMode(raw.proactiveMode) ? raw.proactiveMode : DEFAULT_PROACTIVE_MODE,
   }
 }
+
+/** v0.2：索引器语义版本（prompt/分块/归并/确定性抽取任一变化时递增，status 可见）。 */
+export const INDEXER_VERSION = 'graphrag-indexer-v0.2'
 
 function clampNum(v: unknown, min: number, max: number, dflt: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : dflt
@@ -188,6 +208,13 @@ interface ReviewStats {
 
 const EMPTY_REVIEW_STATS: ReviewStats = { sampled: 0, correct: 0, corrected: 0, lowConfSampled: 0, lowConfCorrect: 0 }
 
+interface ProactiveFileState {
+  settings: ProactiveSettings
+  last: ProactiveEvent | null
+  recent: ProactiveEvent[]
+  totals: ProactiveTotals
+}
+
 export class LocalGraphRagProvider implements GraphRagProvider {
   readonly id = 'local-sqlite'
   private readonly registry: KbRegistry
@@ -198,6 +225,8 @@ export class LocalGraphRagProvider implements GraphRagProvider {
    * + 抽样统计（持久化 review.json，0207 §4.2）。 */
   private readonly reviewExclude = new Map<string, Set<number>>()
   private readonly reviewStats = new Map<string, ReviewStats>()
+  /** v0.2 自动预检设置/统计（持久化 <dataDir>/proactive.json，惰性加载）。 */
+  private proactiveState: ProactiveFileState | null = null
 
   constructor(private readonly config: ProviderConfig, private readonly deps: LocalProviderDeps, declared: readonly { name: string; roots: string[]; description: string | null }[] = []) {
     this.directLlm = deps.llm ?? null
@@ -351,6 +380,174 @@ export class LocalGraphRagProvider implements GraphRagProvider {
     this.stores.clear()
   }
 
+  // ── 索引器版本 / 配置指纹 / 累计成本（v0.2）──────────────────────────────────
+
+  private currentIndexer(): { version: string; configHash: string; codeExtract: CodeExtractMode } {
+    const cfg = {
+      version: INDEXER_VERSION, chunk: this.config.chunk ?? null,
+      extract: this.config.extract, community: this.config.community, codeExtract: this.config.codeExtract,
+    }
+    return {
+      version: INDEXER_VERSION,
+      configHash: createHash('sha256').update(JSON.stringify(cfg)).digest('hex').slice(0, 12),
+      codeExtract: this.config.codeExtract,
+    }
+  }
+
+  private recordIndexer(store: SqliteGraphStore, deterministicFiles: number): void {
+    try {
+      store.setMeta('indexer-info', JSON.stringify({
+        ...this.currentIndexer(), lastDeterministicFiles: deterministicFiles, recordedAt: Date.now(),
+      }))
+    } catch { /* meta 写入失败不阻断索引结果 */ }
+  }
+
+  private indexerInfoOf(store: SqliteGraphStore): IndexerInfo {
+    const cur = this.currentIndexer()
+    const raw = store.meta('indexer-info')
+    if (raw !== null) {
+      try {
+        const p = JSON.parse(raw) as Partial<IndexerInfo>
+        if (typeof p.version === 'string' && typeof p.configHash === 'string'
+          && (p.codeExtract === 'llm' || p.codeExtract === 'hybrid' || p.codeExtract === 'deterministic')) {
+          return {
+            version: p.version, configHash: p.configHash, codeExtract: p.codeExtract,
+            lastDeterministicFiles: typeof p.lastDeterministicFiles === 'number' && Number.isFinite(p.lastDeterministicFiles) ? p.lastDeterministicFiles : 0,
+            recordedAt: typeof p.recordedAt === 'number' && Number.isFinite(p.recordedAt) ? p.recordedAt : null,
+            currentConfigHash: cur.configHash,
+            configStale: p.version !== cur.version || p.configHash !== cur.configHash,
+          }
+        }
+      } catch { /* 损坏 meta → 回落当前默认 */ }
+    }
+    return { ...cur, lastDeterministicFiles: 0, recordedAt: null, currentConfigHash: cur.configHash, configStale: false }
+  }
+
+  // ── 自动预检（push 通道，v0.2）：设置 / 统计 / 单次预检 ──────────────────────
+
+  private proactiveFilePath(): string {
+    return join(this.config.dataDir, 'proactive.json')
+  }
+
+  private proactiveStateLoad(): ProactiveFileState {
+    if (this.proactiveState !== null) return this.proactiveState
+    let st: ProactiveFileState = {
+      settings: { mode: this.config.proactiveMode, disabledKbIds: [] },
+      last: null, recent: [], totals: { attempts: 0, withResults: 0, hints: 0, evidence: 0 },
+    }
+    const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.trunc(v) : 0)
+    try {
+      const raw = JSON.parse(readFileSync(this.proactiveFilePath(), 'utf8')) as Record<string, unknown>
+      const settings = normalizeProactiveSettings(raw['settings'], this.config.proactiveMode)
+      const totalsRaw = (typeof raw['totals'] === 'object' && raw['totals'] !== null ? raw['totals'] : {}) as Record<string, unknown>
+      const parseEvent = (v: unknown): ProactiveEvent | null => {
+        if (typeof v !== 'object' || v === null) return null
+        const e = v as Record<string, unknown>
+        if (typeof e['kbId'] !== 'string' || typeof e['kbName'] !== 'string' || (e['mode'] !== 'hint' && e['mode'] !== 'evidence') || typeof e['at'] !== 'number') return null
+        const out: { -readonly [K in keyof ProactiveEvent]: ProactiveEvent[K] } = {
+          at: e['at'], kbId: e['kbId'], kbName: e['kbName'], mode: e['mode'],
+          question: typeof e['question'] === 'string' ? e['question'].slice(0, 120) : '',
+          results: n(e['results']), entities: n(e['entities']), relations: n(e['relations']), staleFiles: n(e['staleFiles']),
+        }
+        if (typeof e['sessionId'] === 'string') out.sessionId = e['sessionId']
+        if (typeof e['intent'] === 'string') out.intent = e['intent']
+        if (typeof e['intentLabel'] === 'string') out.intentLabel = e['intentLabel']
+        return out
+      }
+      const last = parseEvent(raw['last'])
+      const recent = Array.isArray(raw['recent'])
+        ? raw['recent'].map(parseEvent).filter((x): x is ProactiveEvent => x !== null).slice(0, 20)
+        : []
+      st = {
+        settings, last, recent,
+        totals: { attempts: n(totalsRaw['attempts']), withResults: n(totalsRaw['withResults']), hints: n(totalsRaw['hints']), evidence: n(totalsRaw['evidence']) },
+      }
+    } catch { /* 无文件/损坏 → 默认值 */ }
+    this.proactiveState = st
+    return st
+  }
+
+  private proactiveSave(): void {
+    const st = this.proactiveState
+    if (st === null) return
+    try {
+      mkdirSync(this.config.dataDir, { recursive: true })
+      writeFileSync(this.proactiveFilePath(), JSON.stringify({ version: 1, ...st }, null, 2))
+    } catch { /* 写失败保留内存态 */ }
+  }
+
+  proactiveStats(): ProactiveStats {
+    const st = this.proactiveStateLoad()
+    return {
+      settings: { mode: st.settings.mode, disabledKbIds: [...st.settings.disabledKbIds] },
+      last: st.last, recent: [...st.recent], totals: { ...st.totals },
+    }
+  }
+
+  setProactiveSettings(patch: ProactiveSetPatch): ProactiveStats {
+    const st = this.proactiveStateLoad()
+    if (patch.mode !== undefined && !isProactiveMode(patch.mode)) {
+      throw new GraphRagError('INVALID', 'proactive mode 必须是 off|hint|evidence')
+    }
+    let disabled = st.settings.disabledKbIds
+    if (patch.disabledKbIds !== undefined) {
+      const known = new Set(this.registry.list().map(k => k.id))
+      disabled = [...new Set(patch.disabledKbIds.filter((id): id is string => typeof id === 'string' && known.has(id)))].slice(0, 200)
+    }
+    st.settings = normalizeProactiveSettings({ mode: patch.mode ?? st.settings.mode, disabledKbIds: disabled }, this.config.proactiveMode)
+    this.proactiveSave()
+    return this.proactiveStats()
+  }
+
+  private recordProactiveEvent(event: ProactiveEvent): void {
+    const st = this.proactiveStateLoad()
+    const e: ProactiveEvent = {
+      at: event.at, kbId: event.kbId, kbName: event.kbName, mode: event.mode,
+      question: event.question.slice(0, 120), results: event.results, entities: event.entities,
+      relations: event.relations, staleFiles: event.staleFiles,
+      ...(event.sessionId !== undefined ? { sessionId: event.sessionId } : {}),
+      ...(event.intent !== undefined ? { intent: event.intent } : {}),
+      ...(event.intentLabel !== undefined ? { intentLabel: event.intentLabel } : {}),
+    }
+    st.last = e
+    st.recent = [e, ...st.recent].slice(0, 20)
+    st.totals = {
+      attempts: st.totals.attempts + 1,
+      withResults: st.totals.withResults + (e.results > 0 ? 1 : 0),
+      hints: st.totals.hints + (e.mode === 'hint' ? 1 : 0),
+      evidence: st.totals.evidence + (e.mode === 'evidence' ? 1 : 0),
+    }
+    this.proactiveSave()
+  }
+
+  /** 确定性意图预检：只在 cwd 命中唯一 KB 时工作；local 检索零 LLM；不触发索引/删除。 */
+  async proactivePrecheck(input: ProactivePrecheckInput): Promise<ProactivePrecheckResult> {
+    const st = this.proactiveStateLoad()
+    let kb: KnowledgeBase | undefined
+    try { kb = this.registry.byCwd(realpathSync(input.cwd)) ?? this.registry.byCwd(input.cwd) } catch { kb = this.registry.byCwd(input.cwd) }
+    if (kb === undefined) return { triggered: false, reason: 'no-kb' }
+    const mode = effectiveProactiveMode(st.settings, kb.id)
+    if (mode === 'off') return { triggered: false, reason: 'off', kbId: kb.id, kbName: kb.name }
+    const store = this.storeOf(kb)
+    if (store.counts().sources === 0) return { triggered: false, reason: 'not-indexed', kbId: kb.id, kbName: kb.name }
+    const staleFiles = store.listSources().filter(s => s.state !== 'merged' && s.state !== 'deleted' && s.state !== 'disabled').length
+    let pack: EvidencePack
+    try {
+      pack = searchLocal(store, input.question.slice(0, 500), {
+        maxTokens: mode === 'evidence' ? 1400 : 900, chunkLimit: 4, topK: 20, chunkPerEntity: 1,
+      })
+    } catch (error) {
+      const reason = error instanceof GraphRagError && error.code === 'NO_SEED' ? 'no-seed' : 'error'
+      this.recordProactiveEvent({ at: Date.now(), kbId: kb.id, kbName: kb.name, mode, intent: input.intent, intentLabel: input.intentLabel, sessionId: input.sessionId, question: input.question.slice(0, 120), results: 0, entities: 0, relations: 0, staleFiles })
+      return { triggered: false, reason, kbId: kb.id, kbName: kb.name, mode }
+    }
+    const chunks = pack.chunks.map(c => ({ path: c.path, lines: c.lines, text: c.text }))
+    const topEntities = pack.entities.slice(0, 5).map(e => e.name)
+    this.recordProactiveEvent({ at: Date.now(), kbId: kb.id, kbName: kb.name, mode, intent: input.intent, intentLabel: input.intentLabel, sessionId: input.sessionId, question: input.question.slice(0, 120), results: chunks.length, entities: pack.entities.length, relations: pack.relations.length, staleFiles })
+    if (chunks.length === 0) return { triggered: false, reason: 'no-seed', kbId: kb.id, kbName: kb.name, mode }
+    return { triggered: true, kbId: kb.id, kbName: kb.name, mode, chunks, entityCount: pack.entities.length, relationCount: pack.relations.length, staleFiles, topEntities }
+  }
+
   // ── 审查统计持久化（review.json，0207 §4.2）─────────────────────────────
 
   private reviewFileOf(kbId: string): string {
@@ -430,6 +627,7 @@ export class LocalGraphRagProvider implements GraphRagProvider {
       chunk: this.config.chunk,
       extract: this.config.extract,
       community: this.config.community,
+      codeExtract: this.config.codeExtract,
     }
     void runIngest(store, cfg, { llm, summarize: summarizerOf(llm), vision: this.visionOf() ?? undefined }, controller.signal, p => {
       record.phase = p.phase
@@ -441,6 +639,7 @@ export class LocalGraphRagProvider implements GraphRagProvider {
       record.phase = 'done'
       record.report = report
       record.finishedAt = Date.now()
+      this.recordIndexer(store, report.deterministicFiles ?? 0)
       store.setMeta('last-index-at', String(record.finishedAt))
       this.registry.touchIndexed(kb.id, record.finishedAt)
     }).catch(err => {
@@ -500,6 +699,8 @@ export class LocalGraphRagProvider implements GraphRagProvider {
       llmAvailable: this.llmUnavailableReason() === null,
       llmUnavailableReason: this.llmUnavailableReason(),
       kbsOverview: [],
+      cost: store.cumulativeCost(),
+      indexer: this.indexerInfoOf(store),
     }
   }
 
@@ -516,10 +717,19 @@ export class LocalGraphRagProvider implements GraphRagProvider {
     let entities = 0
     let relations = 0
     let communities = 0
+    const totalCost = { llmCalls: 0, tokensIn: 0, tokensOut: 0, batches: 0, failedBatches: 0, abortedBatches: 0, lastBatchAt: null as number | null }
     const overview = kbs.map(kb => {
       const store = this.storeOf(kb)
       const sources = store.listSources()
       const c = store.counts()
+      const cost = store.cumulativeCost()
+      totalCost.llmCalls += cost.llmCalls
+      totalCost.tokensIn += cost.tokensIn
+      totalCost.tokensOut += cost.tokensOut
+      totalCost.batches += cost.batches
+      totalCost.failedBatches += cost.failedBatches
+      totalCost.abortedBatches += cost.abortedBatches
+      if (cost.lastBatchAt !== null && (totalCost.lastBatchAt === null || cost.lastBatchAt > totalCost.lastBatchAt)) totalCost.lastBatchAt = cost.lastBatchAt
       const kbIndexed = sources.filter(s => s.state === 'merged').length
       indexed += kbIndexed
       stale += sources.filter(s => s.state !== 'merged' && s.state !== 'deleted').length
@@ -539,6 +749,7 @@ export class LocalGraphRagProvider implements GraphRagProvider {
       llmAvailable: this.llmUnavailableReason() === null,
       llmUnavailableReason: this.llmUnavailableReason(),
       kbsOverview: overview,
+      cost: totalCost,
     }
   }
 
@@ -567,9 +778,11 @@ export class LocalGraphRagProvider implements GraphRagProvider {
       chunk: this.config.chunk,
       extract: this.config.extract,
       community: this.config.community,
+      codeExtract: this.config.codeExtract,
     }
     const report = await runIngest(store, cfg, { llm, summarize: summarizerOf(llm), vision: this.visionOf() ?? undefined }, signal)
     const finished = Date.now()
+    this.recordIndexer(store, report.deterministicFiles ?? 0)
     store.setMeta('last-index-at', String(finished))
     this.registry.touchIndexed(kb.id, finished)
     return report
@@ -581,8 +794,14 @@ export class LocalGraphRagProvider implements GraphRagProvider {
     if (store.counts().sources === 0) {
       throw new GraphRagError('NOT_INDEXED', `知识库「${kb.name}」尚未建立图谱；先调用 graphrag_index（需审批）`)
     }
-    if (q.mode === 'global') return searchGlobal(store, q.question, { maxTokens: q.maxTokens, scorer: this.globalScorer() })
-    return searchLocal(store, q.question, { maxTokens: q.maxTokens, chunkLimit: q.topK })
+    const route = q.mode === 'auto' ? routeQueryMode(q.question) : null
+    const mode: 'local' | 'global' = route !== null ? route.mode : q.mode === 'global' ? 'global' : 'local'
+    const pack = mode === 'global'
+      ? await searchGlobal(store, q.question, { maxTokens: q.maxTokens, scorer: this.globalScorer() })
+      : searchLocal(store, q.question, { maxTokens: q.maxTokens, chunkLimit: q.topK })
+    return route !== null
+      ? { ...pack, meta: { ...pack.meta, requestedMode: 'auto', routeReason: route.reason } }
+      : pack
   }
 
   async traverse(target: KbRef | undefined, t: TraverseInput, cwd?: string): Promise<Subgraph> {
@@ -594,8 +813,77 @@ export class LocalGraphRagProvider implements GraphRagProvider {
     return searchTraversal(store, t.seed, t)
   }
 
-  async forget(target: KbRef | undefined, inner: ForgetTarget, cwd?: string): Promise<ForgetReport> {
-    return this.storeOf(this.resolveKb(target, cwd)).forget(inner)
+  async forget(target: KbRef | undefined, inner: ForgetTarget, cwd?: string, opts?: ForgetOptions): Promise<ForgetReport> {
+    return this.storeOf(this.resolveKb(target, cwd)).forget(inner, opts)
+  }
+
+  /** P2：只读知识缺口分析（孤儿实体/孤立社区/低置信边/陈旧来源/连通分量）。 */
+  async gaps(target: KbRef | undefined, cwd?: string, limit = 10): Promise<KnowledgeGaps> {
+    const kb = this.resolveKb(target, cwd)
+    return this.storeOf(kb).knowledgeGaps(kb.name, limit)
+  }
+
+  /** P2：OKF/Markdown 只读导出（每实体/社区一页 + relations.md + index.md）。
+   * 只写导出文件，不修改图谱；默认落 <dataDir>/exports/okf-<kb>-<ts>/。 */
+  async exportOkf(target: KbRef | undefined, opts: OkfExportOptions = {}): Promise<OkfExportResult> {
+    const kb = this.resolveKb(target, opts.cwd)
+    const store = this.storeOf(kb)
+    const generatedAt = Date.now()
+    const bundle = buildOkfBundle(store, kb.name, generatedAt)
+    const stem = kb.name.normalize('NFKC').replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'kb'
+    const outDir = opts.outDir !== undefined ? resolvePath(opts.outDir) : join(this.config.dataDir, 'exports', 'okf-' + stem + '-' + generatedAt)
+    mkdirSync(outDir, { recursive: true })
+    const files: Array<{ path: string; bytes: number }> = []
+    for (const f of bundle.files) {
+      if (f.path.startsWith('/') || f.path.split('/').includes('..')) throw new GraphRagError('INVALID', '导出文件名不合法：' + f.path)
+      const dest = join(outDir, f.path)
+      mkdirSync(dirname(dest), { recursive: true })
+      writeFileSync(dest, f.content, 'utf8')
+      files.push({ path: f.path, bytes: Buffer.byteLength(f.content, 'utf8') })
+    }
+    return {
+      format: bundle.format, kbName: kb.name, outDir, generatedAt, files,
+      stats: { ...bundle.stats, files: files.length },
+      note: '只读单向 OKF/Markdown 导出：未修改图谱、不自动同步、无路径写回；validity.from/to/asOf 尚未实现（显式 null）；community 摘要为 LLM 二手信息。',
+    }
+  }
+
+  // ── 身份管理：别名与合并审计（v0.3 P1）────────────────────────────────────
+
+  private identityOrThrow<T>(fn: () => T): T {
+    try { return fn() } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      throw new GraphRagError('INVALID', message)
+    }
+  }
+
+  async identityOverview(target: KbRef | undefined, query = '', limit = 30, cwd?: string): Promise<IdentityOverview> {
+    const kb = this.resolveKb(target, cwd)
+    return this.storeOf(kb).identityOverview(kb.name, query, limit)
+  }
+
+  async addEntityAlias(target: KbRef | undefined, entityId: number, alias: string, cwd?: string): Promise<AliasMutationResult> {
+    const kb = this.resolveKb(target, cwd)
+    const store = this.storeOf(kb)
+    return this.identityOrThrow(() => store.addAlias(entityId, alias, 'user'))
+  }
+
+  async removeEntityAlias(target: KbRef | undefined, entityId: number, alias: string, cwd?: string): Promise<AliasMutationResult> {
+    const kb = this.resolveKb(target, cwd)
+    const store = this.storeOf(kb)
+    return this.identityOrThrow(() => store.removeAlias(entityId, alias, 'user'))
+  }
+
+  async mergeEntities(target: KbRef | undefined, sourceId: number, targetId: number, cwd?: string): Promise<MergeEntitiesResult> {
+    const kb = this.resolveKb(target, cwd)
+    const store = this.storeOf(kb)
+    return this.identityOrThrow(() => store.mergeEntities(sourceId, targetId))
+  }
+
+  async undoMerge(target: KbRef | undefined, auditId: number, cwd?: string): Promise<UndoMergeResult> {
+    const kb = this.resolveKb(target, cwd)
+    const store = this.storeOf(kb)
+    return this.identityOrThrow(() => store.undoMerge(auditId))
   }
 
   // ── 浏览与审查面（0207 §3.3/§3.4）────────────────────────────────────

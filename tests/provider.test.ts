@@ -13,7 +13,7 @@ import { callerFrom, lastRouteFile, loadLastRoute, llmCompleterOf, resolveDataDi
 import { GraphRagServiceImpl, type GraphRagProvider } from '../src/index.ts'
 import { clampConfig, declaredKbsOf, LocalGraphRagProvider } from '../src/provider.ts'
 import { SqliteGraphStore } from '../src/core/graphstore.ts'
-import { GraphRagError, type EvidencePack, type ForgetReport, type IndexReport, type IndexStatus, type Subgraph } from '../src/core/types.ts'
+import { GraphRagError, type AliasMutationResult, type EvidencePack, type ForgetReport, type IdentityOverview, type IndexReport, type IndexStatus, type KnowledgeGaps, type MergeEntitiesResult, type OkfExportResult, type Subgraph, type UndoMergeResult } from '../src/core/types.ts'
 import type { LlmCompleter } from '../src/core/extractor.ts'
 
 // ── seam 注册表 ──────────────────────────────────────────────────────────────
@@ -33,6 +33,13 @@ describe('GraphRagServiceImpl', () => {
     query: async () => ({}) as EvidencePack,
     traverse: async () => ({}) as Subgraph,
     forget: async () => ({}) as ForgetReport,
+    gaps: async () => ({}) as KnowledgeGaps,
+    exportOkf: async () => ({}) as OkfExportResult,
+    identityOverview: async () => ({}) as IdentityOverview,
+    addEntityAlias: async () => ({}) as AliasMutationResult,
+    removeEntityAlias: async () => ({}) as AliasMutationResult,
+    mergeEntities: async () => ({}) as MergeEntitiesResult,
+    undoMerge: async () => ({}) as UndoMergeResult,
     estimate: () => ({ files: 0, estCalls: 0 }),
     browseEntities: () => [],
     communityList: () => [],

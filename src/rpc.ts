@@ -201,10 +201,24 @@ export async function handleKbRpc(
             entities: status.graph.entities,
             relations: status.graph.relations,
             communities: status.graph.communities,
+            cost: status.cost,
+            indexer: status.indexer,
             progress: provider.progress(kb.id),
           }
         }))
-        return ok({ kbs: withStats })
+        const proactive = typeof provider.proactiveStats === 'function' ? provider.proactiveStats() : undefined
+        return ok({ kbs: withStats, ...(proactive !== undefined ? { proactive } : {}) })
+      }
+      case 'setProactive': {
+        if (typeof provider.setProactiveSettings !== 'function') return fail('INVALID', '当前 provider 不支持自动预检设置')
+        const patch: { mode?: 'off' | 'hint' | 'evidence'; disabledKbIds?: string[] } = {}
+        if (body['mode'] !== undefined) {
+          const mode = body['mode']
+          if (mode !== 'off' && mode !== 'hint' && mode !== 'evidence') return fail('INVALID', 'mode must be off|hint|evidence')
+          patch.mode = mode
+        }
+        if (body['disabledKbIds'] !== undefined) patch.disabledKbIds = stringArray(body['disabledKbIds'], 'disabledKbIds', 500)
+        return ok(provider.setProactiveSettings(patch))
       }
       case 'createKb': {
         const name = string(body['name'], 'name', 120)
@@ -262,6 +276,43 @@ export async function handleKbRpc(
       case 'forgetGraph': {
         const id = string(body['id'], 'id', 120)
         return ok(await provider.forget({ id }, { kind: 'graph' }))
+      }
+      case 'exportOkf': {
+        const id = string(body['id'], 'id', 120)
+        return ok(await provider.exportOkf({ id }))
+      }
+      case 'identity': {
+        const id = string(body['id'], 'id', 120)
+        const query = optionalString(body['query'], 'query') ?? ''
+        const limit = Math.min(Math.max(Number(body['limit'] ?? 30) || 30, 1), 100)
+        return ok(await provider.identityOverview({ id }, query, limit))
+      }
+      case 'addAlias': {
+        const id = string(body['id'], 'id', 120)
+        const entityId = Number(body['entityId'])
+        if (!Number.isSafeInteger(entityId) || entityId <= 0) return fail('INVALID', 'entityId must be a positive integer')
+        const alias = string(body['alias'], 'alias', 120)
+        return ok(await provider.addEntityAlias({ id }, entityId, alias))
+      }
+      case 'removeAlias': {
+        const id = string(body['id'], 'id', 120)
+        const entityId = Number(body['entityId'])
+        if (!Number.isSafeInteger(entityId) || entityId <= 0) return fail('INVALID', 'entityId must be a positive integer')
+        const alias = string(body['alias'], 'alias', 120)
+        return ok(await provider.removeEntityAlias({ id }, entityId, alias))
+      }
+      case 'mergeEntities': {
+        const id = string(body['id'], 'id', 120)
+        const sourceId = Number(body['sourceId'])
+        const targetId = Number(body['targetId'])
+        if (!Number.isSafeInteger(sourceId) || sourceId <= 0 || !Number.isSafeInteger(targetId) || targetId <= 0) return fail('INVALID', 'sourceId/targetId must be positive integers')
+        return ok(await provider.mergeEntities({ id }, sourceId, targetId))
+      }
+      case 'undoMerge': {
+        const id = string(body['id'], 'id', 120)
+        const auditId = Number(body['auditId'])
+        if (!Number.isSafeInteger(auditId) || auditId <= 0) return fail('INVALID', 'auditId must be a positive integer')
+        return ok(await provider.undoMerge({ id }, auditId))
       }
       case 'sampleReview': {
         const id = string(body['id'], 'id', 120)

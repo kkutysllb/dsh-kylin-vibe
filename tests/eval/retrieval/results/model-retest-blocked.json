@@ -1,0 +1,21 @@
+{
+  "task": "可选真实模型复测",
+  "status": "resolved",
+  "code": "MISSING_CREDENTIAL",
+  "attemptedAt": "2026-12-26T05:03:05.616Z",
+  "environment": {
+    "DSH_NODE_EXECUTABLE": "present",
+    "DSH_INSTALL_DIR": "present",
+    "DEEPSEEK_API_KEY": "MISSING"
+  },
+  "probe": "mktemp 隔离 home（cp .research/eval-home-v02 + 宿主 ~/.dsh/.credentials.yaml 的临时副本），在 tests/eval/proactive/kbroot/project 运行 DSH headless --profile headless --json --permission-mode read-only --approval-policy never -- \"只回复 OK\"，60s 超时保护",
+  "exitCode": 1,
+  "error": "llm-deepseek: no API key for provider route \"deepseek-official\"; store DEEPSEEK_API_KEY through the credentials service (the web Models page writes it), or export DEEPSEEK_API_KEY in the launching environment",
+  "errorCode": "MISSING_CREDENTIAL",
+  "modelCallsMade": 0,
+  "cleanup": "临时目录与凭据副本已删除；未改用户 ~/.dsh 配置/凭据，未覆盖桌面 profile",
+  "next": "提供 DEEPSEEK_API_KEY（或配置 deepseek-official 路由）后先跑单题 pilot；若要严格比较旧/新检索需在同一时段用旧 lib worktree 或显式检索开关做配对复测（当前未加检索配置开关）。既有 run-eval.ts 需 DEEPSEEK_API_KEY 与 eval-home 索引，见 tests/eval/proactive/README.md。",
+  "resolvedAt": "2026-12-26",
+  "supersededBy": "tests/eval/retrieval/results/model-retest-current.json",
+  "resolution": "用户提供 DEEPSEEK_API_KEY 后已完成 pilot 与 run8/run8b 两次全量 30 题×2 臂复测；全部 ok/correct，负例零干扰。本文件保留为提供密钥前的历史阻塞记录。"
+}

@@ -9,6 +9,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| [v0.2.0](v0.2.0.md)（待发布） | 2026-12-26 | 触达层 + 构建增强：297 字恒定触发卡（KB 名单移出系统提示→graphrag_status 总览）、`graphrag_query` 默认 auto、runtime Skill `graphrag-playbook`、`agent/pre-step` 确定性意图预检 + 本地零 LLM 自动取数（默认 off、hint/evidence 档、面板显示最近一次检索 N 条、按 KB 关闭）；TS/JS/Python 确定性代码抽取（hybrid 默认 / deterministic 省 LLM）；status 累计 token 成本 + 索引器版本/配置指纹；255 测试 |
 | [v0.1.11](v0.1.11.md) | 2026-12-22 | 热重载后索引失败修复：插件更新（HMR 重载）后会话路由监听器收不到事件、内存无「最近路由」→ 面板索引立刻 NO_PROVIDER，且 RPC handler 在 reply 前抛错无兜底、面板只报 connection: invalid server-response；上次见到的路由落盘 last-route.json 跨重载保留，`graphrag_status` 新增 `llmUnavailableReason`，RPC 任何异常都回 JSON 信封（500 + BigInt 护栏）；227 测试 |
 | [v0.1.10](v0.1.10.md) | 2026-12-22 | 审计修复两轮：生产库实测暴露的扫描默认排除分层（`!pattern` 可撤销）/ 僵尸批次双重收敛 / 推理模型思维链抗解（原文重抽 + 括号配平）/ 收紧 relates_to / CJK 短词 LIKE 兜底；再经全网调研修复分块重叠（默认 100 token）/ token 口径（CJK×0.6、成功也记 outputTokens）/ XLSX 行组 + 表头重复 / 图片失败进隔离区 / 摘要循环 O(n) / forget 报告与 edgeDelta / pre-execute 契约测试；222 测试、冻结评测与基线逐位一致 |
 | [v0.1.8](v0.1.8.md) | 2026-12-14 | 公告动态注入知识库目录：每个模型步列出知识库名单、说明、授权范围与索引状态，标注当前工作区默认命中/唯一库，新建/改名/改范围/删除即时生效；公告有界并提示 `graphrag_status` 查全量 |

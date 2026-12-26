@@ -238,7 +238,7 @@ describe('事务与恢复', () => {
     assert.equal(s2.counts().entities, 2)
     assert.ok(s2.getEntity('搜索服务'))
     assert.equal(s2.searchChunks(['搜索服', '库存服'], 3).length, 1)
-    assert.equal(s2.meta('schema_version'), '1')
+    assert.equal(s2.meta('schema_version'), '3')
     s2.close()
   })
 
@@ -355,6 +355,161 @@ describe('forget 级联', () => {
   })
 })
 
+describe('来源 lineage 与 forget dry-run（P1）', () => {
+
+  test('source_derived：抽取写 entity/relation；replaceChunks 清旧 lineage；未知来源 null', () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-lineage-'))
+    const s = new SqliteGraphStore(join(d, 't.db'))
+    try {
+      const src = s.upsertSource({ path: 'lin.md', absPath: '/ws/lin.md', contentHash: 'h1', sizeBytes: 10, mtimeMs: 1 })
+      s.replaceChunks(src.id, [chunk(0, 'L1甲使用L1乙')])
+      const cid = s.getChunks(src.id)[0]!.id
+      s.applyExtraction(delta(src.id, cid, [
+        { normName: 'l1甲', name: 'L1甲', type: 'module', description: null, confidence: 0.8 },
+        { normName: 'l1乙', name: 'L1乙', type: 'module', description: null, confidence: 0.8 },
+      ], [{ srcNorm: 'l1甲', dstNorm: 'l1乙', type: 'uses', description: null, confidence: 0.8 }],
+      [{ normName: 'l1甲', spanStart: 0, spanEnd: 3 }]))
+      const sum = s.sourceDerived(src.id)
+      assert.ok(sum)
+      assert.equal(sum.path, 'lin.md')
+      assert.deepEqual(sum.counts, { entities: 2, relations: 1, communities: 0 })
+      assert.deepEqual(sum.entities.map(e => e.name).sort(), ['L1乙', 'L1甲'])
+      assert.equal(sum.relations[0]!.src, 'L1甲')
+      assert.equal(sum.relations[0]!.type, 'uses')
+      assert.equal(sum.truncated, false)
+      assert.deepEqual(s.derivedLineageCounts(), { entities: 2, relations: 1, dangling: 0 })
+      // 重切块 = 旧证据/mention/lineage 作废（新抽取重新写入）
+      s.replaceChunks(src.id, [chunk(0, '重来')])
+      assert.deepEqual(s.sourceDerived(src.id)!.counts, { entities: 0, relations: 0, communities: 0 })
+      assert.deepEqual(s.derivedLineageCounts(), { entities: 0, relations: 0, dangling: 0 })
+      assert.equal(s.sourceDerived(999999), null)
+    } finally { s.close(); rmSync(d, { recursive: true, force: true }) }
+  })
+
+  test('forget dry-run：事务内同逻辑后回滚——计数/sourceImpact/limit 正确且零副作用；真实删除才清理', () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-dryrun-'))
+    const s = new SqliteGraphStore(join(d, 't.db'))
+    try {
+      const src = s.upsertSource({ path: 'dry.md', absPath: '/ws/dry.md', contentHash: 'h2', sizeBytes: 10, mtimeMs: 1 })
+      s.replaceChunks(src.id, [chunk(0, 'DRY甲使用DRY乙')])
+      const cid = s.getChunks(src.id)[0]!.id
+      s.applyExtraction(delta(src.id, cid, [
+        { normName: 'dry甲', name: 'DRY甲', type: 'module', description: null, confidence: 0.8 },
+        { normName: 'dry乙', name: 'DRY乙', type: 'module', description: null, confidence: 0.8 },
+      ], [{ srcNorm: 'dry甲', dstNorm: 'dry乙', type: 'uses', description: null, confidence: 0.8 }],
+      [{ normName: 'dry甲', spanStart: 0, spanEnd: 4 }, { normName: 'dry乙', spanStart: 5, spanEnd: 9 }]))
+      const c = s.putCommunity({ level: 0, label: 1, fingerprint: 'fp-dry', memberCount: 2 })
+      s.assignCommunity(s.getEntity('dry甲')!.id, c)
+      s.assignCommunity(s.getEntity('dry乙')!.id, c)
+      const beforeCounts = s.counts()
+      const beforeLineage = s.derivedLineageCounts()
+      const dry = s.forget({ kind: 'file', path: 'dry.md' }, { dryRun: true, limit: 1 })
+      assert.equal(dry.dryRun, true)
+      assert.deepEqual(dry.deleted, { chunks: 1, mentions: 2, relations: 1, entities: 2, summaries: 0 })
+      assert.ok(dry.sourceImpact)
+      assert.equal(dry.sourceImpact.path, 'dry.md')
+      assert.deepEqual(dry.sourceImpact.counts, { entities: 2, relations: 1, communities: 1 })
+      assert.equal(dry.sourceImpact.entities.length, 1, 'limit=1 列表截断')
+      assert.equal(dry.sourceImpact.truncated, true)
+      assert.deepEqual(dry.sourceImpact.communityIds, [c])
+      assert.deepEqual(s.counts(), beforeCounts, 'dry-run 必须完整回滚')
+      assert.deepEqual(s.derivedLineageCounts(), beforeLineage)
+      assert.equal(s.sourceDerived(src.id)!.counts.relations, 1)
+      // entity dry-run 也回滚
+      const dryEnt = s.forget({ kind: 'entity', name: 'DRY甲' }, { dryRun: true })
+      assert.equal(dryEnt.dryRun, true)
+      assert.equal(dryEnt.deleted.entities, 1)
+      assert.equal(dryEnt.sourceImpact, undefined)
+      assert.ok(s.getEntity('dry甲'))
+      // 真实删除：不带 dryRun 字段（向后兼容形状），lineage 无悬挂
+      const real = s.forget({ kind: 'file', path: 'dry.md' })
+      assert.equal(real.dryRun, undefined)
+      assert.equal(real.deleted.relations, 1)
+      assert.equal(s.sourceDerived(src.id), null)
+      assert.deepEqual(s.derivedLineageCounts(), { entities: 0, relations: 0, dangling: 0 })
+    } finally { s.close(); rmSync(d, { recursive: true, force: true }) }
+  })
+
+  test('schema v1 → v3 迁移：由 mention/relation_evidence 回填 lineage，幂等重开', () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-migrate-'))
+    const path = join(d, 'm.db')
+    const s = new SqliteGraphStore(path)
+    try {
+      const src = s.upsertSource({ path: 'mig.md', absPath: '/ws/mig.md', contentHash: 'h3', sizeBytes: 10, mtimeMs: 1 })
+      s.replaceChunks(src.id, [chunk(0, 'MIG甲使用MIG乙')])
+      const cid = s.getChunks(src.id)[0]!.id
+      s.applyExtraction(delta(src.id, cid, [
+        { normName: 'mig甲', name: 'MIG甲', type: 'module', description: null, confidence: 0.8 },
+        { normName: 'mig乙', name: 'MIG乙', type: 'module', description: null, confidence: 0.8 },
+      ], [{ srcNorm: 'mig甲', dstNorm: 'mig乙', type: 'uses', description: null, confidence: 0.8 }],
+      [{ normName: 'mig甲', spanStart: 0, spanEnd: 4 }]))
+      // 模拟旧库：lineage 表为空且 schema_version=1
+      const raw = s as unknown as { db: { exec: (sql: string) => void } }
+      raw.db.exec("DELETE FROM source_derived; UPDATE meta SET value = '1' WHERE key = 'schema_version'")
+    } finally { s.close() }
+    const s2 = new SqliteGraphStore(path)
+    try {
+      assert.equal(s2.meta('schema_version'), '3')
+      assert.equal(s2.meta('merge_rule_version'), 'norm-name-v1')
+      const sum = s2.sourceDerived(s2.getSource('mig.md')!.id)
+      assert.ok(sum)
+      // 实体来自 mention（甲）∪ 关系两端（甲、乙）；关系来自 relation_evidence
+      assert.deepEqual(sum.counts, { entities: 2, relations: 1, communities: 0 })
+      assert.deepEqual(sum.entities.map(e => e.name).sort(), ['MIG乙', 'MIG甲'])
+    } finally { s2.close(); rmSync(d, { recursive: true, force: true }) }
+  })
+})
+
+describe('知识缺口（P2·只读启发式）', () => {
+
+  test('孤儿/孤立社区/低置信/陈旧来源/连通分量与建议，且不影响图谱', () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-gaps-'))
+    const s = new SqliteGraphStore(join(d, 'g.db'))
+    try {
+      const src = s.upsertSource({ path: 'gap.md', absPath: '/ws/gap.md', contentHash: 'hg', sizeBytes: 10, mtimeMs: 1 })
+      s.replaceChunks(src.id, [chunk(0, 'Gap甲低置信使用Gap乙')])
+      const cid = s.getChunks(src.id)[0]!.id
+      const ents = ['Gap甲', 'Gap乙', 'Gap丙', 'Gap丁', 'Gap孤儿'].map(n => ({ normName: n.toLowerCase(), name: n, type: 'module' as const, description: null, confidence: 0.8 }))
+      s.applyExtraction(delta(src.id, cid, ents, [
+        { srcNorm: 'gap甲', dstNorm: 'gap乙', type: 'uses', description: null, confidence: 0.2 },
+        { srcNorm: 'gap乙', dstNorm: 'gap丙', type: 'calls', description: null, confidence: 0.8 },
+        { srcNorm: 'gap丙', dstNorm: 'gap丁', type: 'depends_on', description: null, confidence: 0.8 },
+      ], ents.map(e => ({ normName: e.normName, spanStart: 0, spanEnd: 3 }))))
+      s.setSourceState(src.id, 'merged')
+      s.upsertSource({ path: 'gap-stale.md', absPath: '/ws/gap-stale.md', contentHash: 'hs', sizeBytes: 5, mtimeMs: 1 })
+      const cA = s.putCommunity({ level: 0, label: 1, fingerprint: 'cA', memberCount: 2 })
+      const cB = s.putCommunity({ level: 0, label: 2, fingerprint: 'cB', memberCount: 2 })
+      const cIso = s.putCommunity({ level: 0, label: 3, fingerprint: 'cIso', memberCount: 1 })
+      s.assignCommunity(s.getEntity('gap丙')!.id, cA)
+      s.assignCommunity(s.getEntity('gap丁')!.id, cA)
+      s.assignCommunity(s.getEntity('gap甲')!.id, cB)
+      s.assignCommunity(s.getEntity('gap乙')!.id, cB)
+      s.assignCommunity(s.getEntity('gap孤儿')!.id, cIso)
+      const before = s.counts()
+      const gaps = s.knowledgeGaps('Gap库', 2)
+      assert.equal(gaps.kbName, 'Gap库')
+      assert.equal(gaps.heuristic, true)
+      assert.match(gaps.note, /启发式/)
+      assert.deepEqual(gaps.counts, { orphanEntities: 1, isolatedCommunities: 1, lowConfidenceRelations: 1, staleFiles: 1, components: 2 })
+      assert.deepEqual(gaps.orphanEntities, [{ name: 'Gap孤儿', type: 'module', degree: 0 }])
+      assert.deepEqual(gaps.isolatedCommunities, [{ id: cIso, memberCount: 1, sample: ['Gap孤儿'] }])
+      assert.equal(gaps.lowConfidenceRelations.length, 1)
+      assert.equal(gaps.lowConfidenceRelations[0]!.src, 'Gap甲')
+      assert.equal(gaps.lowConfidenceRelations[0]!.dst, 'Gap乙')
+      assert.equal(gaps.lowConfidenceRelations[0]!.confidence, 0.2)
+      assert.deepEqual(gaps.staleFiles, [{ path: 'gap-stale.md', state: 'pending' }])
+      assert.equal(gaps.componentsTop.length, 2)
+      assert.equal(gaps.componentsTop[0]!.size, 4)
+      assert.equal(gaps.componentsTop[1]!.size, 1)
+      assert.ok(gaps.componentsTop[1]!.sample.includes('Gap孤儿'))
+      assert.ok(gaps.recommendations.some(r => r.includes('孤儿实体')))
+      assert.ok(gaps.recommendations.some(r => r.includes('低置信关系')))
+      assert.ok(gaps.recommendations.some(r => r.includes('陈旧')))
+      assert.deepEqual(s.counts(), before, 'gap 分析只读')
+    } finally { s.close(); rmSync(d, { recursive: true, force: true }) }
+  })
+})
+
 describe('性能预算（0202 §6 设计点抽检）', () => {
 
   test('1.5 万实体 / 4 万边量级写入与遍历在预算内', () => {
@@ -417,5 +572,175 @@ describe('审查排除与别名（审计修复回归）', () => {
     assert.equal(ent.name, 'ApiGateway') // 首见展示名保留
     const hits = store.findEntitiesByLexical(['apigateway'], 5)
     assert.ok(hits.some(h => h.entity.id === ent.id))
+  })
+})
+describe('身份管理：别名与合并审计（schema v3）', () => {
+
+  test('别名增删：trim/去重/校验/审计，FTS 种子随别名加入与移除更新', () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-id-alias-'))
+    const s = new SqliteGraphStore(join(d, 'id.db'))
+    try {
+      const src = s.upsertSource({ path: 'alias2.md', absPath: '/ws/alias2.md', contentHash: 'ha', sizeBytes: 10, mtimeMs: 1 })
+      s.replaceChunks(src.id, [chunk(0, '订单服务负责编排')])
+      const cid = s.getChunks(src.id)[0]!.id
+      s.applyExtraction(delta(src.id, cid, [
+        { normName: '订单服务', name: '订单服务', type: 'module', description: null, confidence: 0.8 },
+      ], [], [{ normName: '订单服务', spanStart: 0, spanEnd: 4 }]))
+      const id = s.getEntity('订单服务')!.id
+      assert.deepEqual(s.aliasesOf(id), [])
+      const r = s.addAlias(id, '  订单中心  ')
+      assert.equal(r.changed, true)
+      assert.equal(r.entity.name, '订单服务')
+      assert.deepEqual(r.entity.aliases, ['订单中心'])
+      assert.ok(s.findEntitiesByLexical(['订单中心'], 5).some(h => h.entity.id === id), '别名进入 FTS 种子扩展')
+      assert.equal(s.addAlias(id, ' 订单中心 ').changed, false)
+      assert.equal(s.addAlias(id, '订单服务').changed, false)
+      assert.throws(() => s.addAlias(id, '   '), /INVALID_ALIAS/)
+      assert.throws(() => s.addAlias(id, 'x'.repeat(121)), /INVALID_ALIAS/)
+      assert.throws(() => s.addAlias(id, 'a\nb'), /INVALID_ALIAS/)
+      assert.throws(() => s.addAlias(999999, 'alias'), /ENTITY_NOT_FOUND/)
+      const a1 = s.listAliasAudit(10)
+      assert.equal(a1[0]!.alias, '订单中心')
+      assert.equal(a1[0]!.action, 'add')
+      assert.equal(a1[0]!.actor, 'user')
+      assert.equal(a1[0]!.entityId, id)
+      const rr = s.removeAlias(id, '订单中心')
+      assert.equal(rr.changed, true)
+      assert.deepEqual(rr.entity.aliases, [])
+      assert.equal(s.findEntitiesByLexical(['订单中心'], 5).some(h => h.entity.id === id), false, '移除别名后 FTS 不再命中')
+      assert.equal(s.listAliasAudit(10)[0]!.action, 'remove')
+      assert.equal(s.removeAlias(id, '订单中心').changed, false)
+    } finally { s.close(); rmSync(d, { recursive: true, force: true }) }
+  })
+
+  test('手动合并：迁移 mentions/aliases/relations/lineage、碰撞合并、自环丢弃、审计记录与完整撤销', () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-id-merge-'))
+    const s = new SqliteGraphStore(join(d, 'merge.db'))
+    try {
+      const c = (text: string): ChunkInput => chunk(0, text)
+      const src1 = s.upsertSource({ path: 'm1.md', absPath: '/ws/m1.md', contentHash: 'hm1', sizeBytes: 10, mtimeMs: 1 })
+      s.replaceChunks(src1.id, [c('合并甲使用合并丙，并调用合并乙')])
+      const c1 = s.getChunks(src1.id)[0]!.id
+      const e = (n: string): ExtractionDelta['entities'][number] => ({ normName: n, name: n, type: 'module', description: null, confidence: 0.8 })
+      s.applyExtraction(delta(src1.id, c1, [e('合并甲'), e('合并乙'), e('合并丙')], [
+        { srcNorm: '合并甲', dstNorm: '合并丙', type: 'uses', description: '旧证据', confidence: 0.8 },
+        { srcNorm: '合并甲', dstNorm: '合并乙', type: 'calls', description: null, confidence: 0.7 },
+      ], [{ normName: '合并甲', spanStart: 0, spanEnd: 3 }]))
+      const src2 = s.upsertSource({ path: 'm2.md', absPath: '/ws/m2.md', contentHash: 'hm2', sizeBytes: 10, mtimeMs: 1 })
+      s.replaceChunks(src2.id, [c('合并乙使用合并丙并依赖合并丁')])
+      const c2 = s.getChunks(src2.id)[0]!.id
+      s.applyExtraction(delta(src2.id, c2, [e('合并乙'), e('合并丙'), e('合并丁')], [
+        { srcNorm: '合并乙', dstNorm: '合并丙', type: 'uses', description: null, confidence: 0.4 },
+        { srcNorm: '合并乙', dstNorm: '合并丁', type: 'depends_on', description: null, confidence: 0.9 },
+      ], [{ normName: '合并乙', spanStart: 0, spanEnd: 3 }]))
+      const aId = s.getEntity('合并甲')!.id; const bId = s.getEntity('合并乙')!.id
+      const cId = s.getEntity('合并丙')!.id; const dId = s.getEntity('合并丁')!.id
+      assert.equal(s.addAlias(aId, '旧称甲').changed, true)
+      assert.equal(s.addAlias(bId, '旧称乙').changed, true)
+      const beforeEntities = JSON.stringify([...s.allEntities()].sort((x, y) => x.id - y.id))
+      const beforeRelations = JSON.stringify([...s.allRelations()].sort((x, y) => x.id - y.id))
+      const beforeLineage1 = JSON.stringify(s.sourceDerived(src1.id))
+      const beforeLineage2 = JSON.stringify(s.sourceDerived(src2.id))
+      const rBC = s.allRelations().find(r => r.srcId === bId && r.dstId === cId && r.type === 'uses')!
+
+      const merged = s.mergeEntities(aId, bId)
+      assert.equal(merged.audit.rule, 'manual-merge')
+      assert.equal(merged.audit.sourceId, aId)
+      assert.equal(merged.audit.targetId, bId)
+      assert.equal(merged.audit.sourceName, '合并甲')
+      assert.equal(merged.audit.targetName, '合并乙')
+      assert.equal(merged.audit.score, 1)
+      assert.equal(merged.audit.undoneAt, null)
+      assert.equal(merged.audit.canUndo, true)
+      assert.equal(merged.target.id, bId)
+      assert.equal(s.getEntity('合并甲'), null, '源实体删除')
+      assert.deepEqual([...merged.target.aliases].sort(), ['合并甲', '旧称乙', '旧称甲'].sort())
+      assert.ok(s.findEntitiesByLexical(['合并甲'], 5).some(h => h.entity.id === bId), '源实体名变为目标别名并可命中')
+      // mentions 迁移：chunk1 原属于甲，现指向乙
+      assert.ok(s.entitiesInChunk(c1).includes(bId) && !s.entitiesInChunk(c1).includes(aId))
+      // 关系：rAC 与 rBC 碰撞合并 → 保留 rBC，weight 2，置信度 (0.8+0.4)/2=0.6；A→B calls 自环丢弃
+      const rels = s.allRelations()
+      assert.equal(rels.length, 2)
+      const mergedRel = rels.find(r => r.id === rBC.id)!
+      assert.equal(mergedRel.weight, 2)
+      assert.ok(Math.abs(mergedRel.confidence - 0.6) < 1e-9)
+      assert.equal(mergedRel.description, '旧证据')
+      assert.deepEqual(s.relationEvidence(rBC.id).map(ev => ev.path).sort(), ['m1.md', 'm2.md'])
+      assert.ok(!rels.some(r => r.type === 'calls'), '自环丢弃')
+      assert.ok(rels.some(r => r.srcId === bId && r.dstId === dId && r.type === 'depends_on'))
+      const afterTarget = s.getEntityById(bId)!
+      assert.equal(afterTarget.degree, 2)
+      // lineage：source1 指向乙（含关系碰撞后的 rBC）
+      const lin = s.sourceDerived(src1.id)!
+      assert.ok(lin.entities.some(x => x.id === bId), '源 lineage 并入目标实体')
+      assert.ok(lin.relations.some(x => x.id === rBC.id), '碰撞关系 lineage 指向保留关系')
+      assert.deepEqual(s.derivedLineageCounts().dangling, 0)
+
+      const undone = s.undoMerge(merged.audit.id)
+      assert.ok((undone.audit.undoneAt ?? 0) > 0)
+      assert.equal(undone.audit.canUndo, false)
+      assert.deepEqual(undone.restored.map(x => x.name).sort(), ['合并乙', '合并甲'])
+      assert.equal(JSON.stringify([...s.allEntities()].sort((x, y) => x.id - y.id)), beforeEntities, '实体/度/quota 快照完整恢复')
+      assert.equal(JSON.stringify([...s.allRelations()].sort((x, y) => x.id - y.id)), beforeRelations, '关系/权重/置信度/证据完整恢复')
+      assert.equal(JSON.stringify(s.sourceDerived(src1.id)), beforeLineage1, 'source lineage 恢复')
+      assert.equal(JSON.stringify(s.sourceDerived(src2.id)), beforeLineage2)
+      assert.deepEqual(s.aliasesOf(aId), ['旧称甲'])
+      assert.deepEqual(s.aliasesOf(bId), ['旧称乙'])
+      assert.ok(s.findEntitiesByLexical(['旧称甲'], 5).some(h => h.entity.id === aId), '撤销后 FTS 恢复源实体别名')
+      assert.ok(s.entitiesInChunk(c1).includes(aId) && !s.entitiesInChunk(c1).includes(bId))
+      assert.throws(() => s.undoMerge(merged.audit.id), /MERGE_ALREADY_UNDONE/)
+      assert.throws(() => s.undoMerge(999999), /MERGE_NOT_FOUND/)
+      assert.equal(s.listMergeAudit(10)[0]!.canUndo, false)
+    } finally { s.close(); rmSync(d, { recursive: true, force: true }) }
+  })
+
+  test('自动 norm-name 归并留痕（不可撤销）；后续别名编辑使手动合并快照失效', () => {
+    const d = mkdtempSync(join(tmpdir(), 'graphrag-id-auto-'))
+    const s = new SqliteGraphStore(join(d, 'auto.db'))
+    try {
+      const src = s.upsertSource({ path: 'auto.md', absPath: '/ws/auto.md', contentHash: 'hauto', sizeBytes: 10, mtimeMs: 1 })
+      s.replaceChunks(src.id, [chunk(0, 'Order Service 使用 库存服务')])
+      const cid = s.getChunks(src.id)[0]!.id
+      const first = { sourceId: src.id, chunkId: cid, entities: [
+        { normName: 'orderservice', name: 'Order Service', type: 'module' as const, description: null, confidence: 0.8 },
+        { normName: '库存服务', name: '库存服务', type: 'module' as const, description: null, confidence: 0.8 },
+      ], relations: [], mentions: [] }
+      s.applyExtraction(first)
+      const id = s.getEntity('orderservice')!.id
+      assert.equal(s.listMergeAudit().length, 0, '新建实体不记归并')
+      assert.ok(s.listAliasAudit().some(a => a.alias === 'Order Service' && a.actor === 'auto' && a.action === 'add'))
+      s.applyExtraction({ ...first, entities: [
+        { normName: 'orderservice', name: 'order-service', type: 'module', description: null, confidence: 0.8 },
+        { normName: '库存服务', name: '库存服务', type: 'module', description: null, confidence: 0.8 },
+      ] })
+      const auto = s.listMergeAudit()[0]!
+      assert.equal(auto.rule, 'norm-name')
+      assert.equal(auto.sourceId, null)
+      assert.equal(auto.targetId, id)
+      assert.equal(auto.sourceName, 'order-service')
+      assert.equal(auto.targetName, 'Order Service')
+      assert.equal(auto.canUndo, false)
+      assert.throws(() => s.undoMerge(auto.id), /MERGE_NOT_UNDOABLE/)
+      assert.ok(s.listAliasAudit().some(a => a.alias === 'order-service' && a.actor === 'auto'))
+      assert.equal(s.meta('merge_rule_version'), 'norm-name-v1')
+      const ov = s.identityOverview('审计库', 'order', 10)
+      assert.equal(ov.ruleVersion, 'norm-name-v1')
+      assert.ok(ov.entities.some(e => e.id === id && e.aliases.includes('order-service')))
+
+      // 快照失效：同 store 再建两实体手动合并，然后编辑别名 → 不可撤销
+      const b1 = s.upsertSource({ path: 'auto2.md', absPath: '/ws/auto2.md', contentHash: 'hauto2', sizeBytes: 10, mtimeMs: 1 })
+      s.replaceChunks(b1.id, [chunk(0, '失效甲使用失效乙')])
+      const bcid = s.getChunks(b1.id)[0]!.id
+      s.applyExtraction({ sourceId: b1.id, chunkId: bcid, entities: [
+        { normName: '失效甲', name: '失效甲', type: 'module', description: null, confidence: 0.8 },
+        { normName: '失效乙', name: '失效乙', type: 'module', description: null, confidence: 0.8 },
+      ], relations: [{ srcNorm: '失效甲', dstNorm: '失效乙', type: 'uses', description: null, confidence: 0.8 }], mentions: [] })
+      const xId = s.getEntity('失效甲')!.id; const yId = s.getEntity('失效乙')!.id
+      const mm = s.mergeEntities(xId, yId)
+      assert.equal(mm.audit.canUndo, true)
+      assert.equal(s.addAlias(yId, '最新别名').changed, true)
+      assert.equal(s.listMergeAudit()[0]!.canUndo, false, '别名编辑后旧撤销快照失效')
+      assert.throws(() => s.undoMerge(mm.audit.id), /MERGE_NOT_UNDOABLE/)
+    } finally { s.close(); rmSync(d, { recursive: true, force: true }) }
   })
 })

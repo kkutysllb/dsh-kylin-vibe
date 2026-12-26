@@ -5,9 +5,10 @@
 
 import { useEffect, useSyncExternalStore, useState } from 'react'
 import { BrowseReviewView } from './browse-review.tsx'
+import { PROACTIVE_MODE_ORDER } from './proactive-options.ts'
 
 import type { HostBridge, ModelCatalogEntry } from './bridge.ts'
-import type { KbView } from './protocol.ts'
+import type { KbView, ProactiveModeView, ProactiveView } from './protocol.ts'
 import { sortKbs, type KbRuntime, type Translate } from './runtime.ts'
 
 export function KbManagerView(props: {
@@ -47,6 +48,10 @@ export function KbManagerView(props: {
         </div>
       )}
 
+      {state.snapshot?.proactive !== undefined && (
+        <ProactiveCard runtime={runtime} t={t} kbs={kbs} proactive={state.snapshot.proactive} />
+      )}
+
       {state.phase === 'error' && <div className='gv-error'>{t('loadFailed')}: {state.error}</div>}
       {formOpen && <CreateForm runtime={runtime} t={t} bridge={bridge} onDone={() => setFormOpen(false)} />}
 
@@ -60,6 +65,65 @@ export function KbManagerView(props: {
       )}
 
       {kbs.map(kb => <KbCard key={kb.id} kb={kb} runtime={runtime} t={t} />)}
+    </div>
+  )
+}
+
+/** v0.2 自动预检设置卡：全局档位（默认 evidence；可切 off/hint；已保存设置优先）+ 每 KB 开关 + 最近一次自动检索条数。 */
+function ProactiveCard(props: {
+  readonly runtime: KbRuntime
+  readonly t: Translate
+  readonly kbs: readonly KbView[]
+  readonly proactive: ProactiveView
+}): React.ReactElement {
+  const { runtime, t, kbs, proactive } = props
+  const mode = proactive.settings.mode
+  const last = proactive.last
+  const setMode = (next: ProactiveModeView): void => {
+    if (next !== mode) void runtime.setProactive({ mode: next })
+  }
+  const toggleKb = (id: string, enabled: boolean): void => {
+    const set = new Set(proactive.settings.disabledKbIds)
+    if (enabled) set.delete(id)
+    else set.add(id)
+    void runtime.setProactive({ disabledKbIds: [...set] })
+  }
+  // 顺序：关闭 → 附证据（推荐）→ 仅提示位置（0305 复测：evidence 新文案显著减少重复调用与成本，hint 仅给位置）。
+  const modes: readonly ProactiveModeView[] = PROACTIVE_MODE_ORDER
+  return (
+    <div className='gv-card' style={{ marginBottom: 12 }}>
+      <div className='gv-card-head'>
+        <span className='gv-name'>{t('proactiveTitle')}</span>
+        <span className='gv-badge'>{t('proactiveModeLabel', { mode: t(`proactiveMode_${mode}`) })}</span>
+      </div>
+      <div className='gv-sub'>{t('proactiveDesc')}</div>
+      <div className='gv-actions' style={{ marginTop: 6 }}>
+        {modes.map(m => (
+          <button key={m} className={m === mode ? 'gv-btn gv-btn-primary' : 'gv-btn'} onClick={() => setMode(m)}>
+            {t(`proactiveMode_${m}`)}
+          </button>
+        ))}
+      </div>
+      <div className='gv-cost' style={{ marginTop: 6 }}>
+        {last !== null
+          ? t('proactiveLast', { n: last.results, kb: last.kbName, time: formatTime(last.at, t) })
+          : t('proactiveNone')}
+      </div>
+      <div className='gv-sub'>{t('proactiveTotals', { attempts: proactive.totals.attempts, hits: proactive.totals.withResults })}</div>
+      {kbs.length > 0 && (
+        <div style={{ marginTop: 6 }}>
+          <div style={{ fontSize: 12, marginBottom: 4 }}>{t('proactivePerKb')}</div>
+          {kbs.map(kb => {
+            const enabled = !proactive.settings.disabledKbIds.includes(kb.id)
+            return (
+              <label key={kb.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginRight: 12 }}>
+                <input type='checkbox' checked={enabled} onChange={e => toggleKb(kb.id, e.target.checked)} />
+                <span>{kb.name}</span>
+              </label>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -231,7 +295,16 @@ function KbCard(props: { readonly kb: KbView; readonly runtime: KbRuntime; reado
         <span>{t('communitiesShort')}: {kb.communities}</span>
         <span>{t('quarantined')}: {progress?.quarantined ?? 0}</span>
         <span>{t('lastIndex')}: {formatTime(kb.lastIndexedAt, t)}</span>
+        {kb.cost !== undefined && (
+          <span>LLM: {kb.cost.llmCalls} · ↑{fmtK(kb.cost.tokensIn)} ↓{fmtK(kb.cost.tokensOut)}</span>
+        )}
       </div>
+      {kb.indexer !== undefined && (
+        <div className='gv-sub'>
+          {t('indexerLine', { version: kb.indexer.version, hash: kb.indexer.configHash, files: kb.indexer.lastDeterministicFiles })}
+          {kb.indexer.configStale === true ? ` · ${t('indexerStale')}` : ''}
+        </div>
+      )}
       {running && (
         <>
           <div className='gv-bar'><div className='gv-bar-fill' style={{ width: `${pct}%` }} /></div>
@@ -264,6 +337,7 @@ function KbCard(props: { readonly kb: KbView; readonly runtime: KbRuntime; reado
         <button className='gv-btn gv-btn-primary' disabled={running || kb.managed === 'config' && kb.roots.length === 0} onClick={onIndexClick}>{t('index')}</button>
         {running && <button className='gv-btn gv-btn-danger' onClick={() => void runtime.cancel(kb.id)}>{t('cancelIndex')}</button>}
         <button className='gv-btn' onClick={() => setExploreOpen(open => !open)}>{exploreOpen ? t('closeExplore') : t('explore')}</button>
+        <button className='gv-btn' disabled={kb.filesIndexed === 0 || running} onClick={() => void runtime.exportOkf(kb.id)}>{t('exportOkf')}</button>
         {kb.managed !== 'config' && <button className='gv-btn gv-btn-danger' onClick={forgetGraph}>{t('forgetGraph')}</button>}
         {kb.managed !== 'config' && <button className='gv-btn gv-btn-danger' onClick={remove}>{t('delete')}</button>}
       </div>

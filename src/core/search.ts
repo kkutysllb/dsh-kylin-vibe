@@ -10,7 +10,7 @@
 import { estimateTokens } from './chunker.ts'
 import type { SqliteGraphStore } from './graphstore.ts'
 import { extractTerms, shortCjkTerms } from './lexical.ts'
-import { runPpr } from './ppr.ts'
+import { runPpr, type PprEdge } from './ppr.ts'
 import {
   GraphRagError,
   normName,
@@ -26,7 +26,21 @@ export interface LocalOptions {
   readonly chunkPerEntity?: number
   readonly maxTokens?: number
   readonly chunkLimit?: number
-  readonly ppr?: { damping?: number; iterations?: number }
+  /** chunk 证据排序：rrf=词法 FTS 与 chunk PPR 做倒数秩融合（默认）；append=FTS 在前、PPR 补后（旧行为/消融）。 */
+  readonly chunkFusion?: 'rrf' | 'append'
+  readonly ppr?: { damping?: number; iterations?: number; tolerance?: number; chunkNodes?: boolean; tripleWeights?: boolean; maxChunkNodes?: number }
+}
+
+/** 低信息量三元组降权/过滤（P1 HippoRAG 2 启发）：
+ * confidence<0（人工排除/审查作废）不参与 PPR；泛化 relates_to ×0.25；低置信度按比例降权。 */
+export const RELATES_TO_PPR_FACTOR = 0.25
+export function tripleWeightForPpr(rel: { readonly type: string; readonly weight: number; readonly confidence: number }): {
+  readonly weight: number; readonly filtered: boolean; readonly downweighted: boolean
+} {
+  if (!(rel.confidence >= 0)) return { weight: 0, filtered: true, downweighted: false }
+  const typeFactor = rel.type === 'relates_to' ? RELATES_TO_PPR_FACTOR : 1
+  const confFactor = Math.max(0.05, Math.min(1, rel.confidence))
+  return { weight: Math.max(1, rel.weight) * typeFactor * confFactor, filtered: false, downweighted: rel.type === 'relates_to' }
 }
 
 export function searchLocal(store: SqliteGraphStore, question: string, opts: LocalOptions = {}): EvidencePack {
@@ -70,12 +84,51 @@ export function searchLocal(store: SqliteGraphStore, question: string, opts: Loc
   // meta 的 seedHits 用两路合计去重数
   const seedHitTotal = new Set([...seedHits.map(h => h.entity.id), ...chunkSeedIds]).size
 
-  const { scores, iterations } = runPpr(
-    entities.map(e => e.id),
-    relations.map(r => ({ src: r.srcId, dst: r.dstId, weight: r.weight })),
-    seeds,
-    opts.ppr,
-  )
+  const pprNodes: number[] = entities.map(e => e.id)
+  const entityNodeSet = new Set<number>(pprNodes)
+  const pprEdges: PprEdge[] = []
+  let relationsFiltered = 0
+  let relationsDownweighted = 0
+  const useTripleWeights = opts.ppr?.tripleWeights !== false
+  for (const r of relations) {
+    if (r.srcId === r.dstId) continue
+    if (!useTripleWeights) {
+      pprEdges.push({ src: r.srcId, dst: r.dstId, weight: r.weight })
+      continue
+    }
+    const tw = tripleWeightForPpr(r)
+    if (tw.filtered) { relationsFiltered++; continue }
+    if (tw.downweighted) relationsDownweighted++
+    pprEdges.push({ src: r.srcId, dst: r.dstId, weight: tw.weight })
+  }
+  // P1：chunk 节点入图（实体↔chunk 提及边，chunk 节点用负 ID 与实体 ID 隔离）
+  // 大规模保护：chunk 节点超过 maxChunkNodes（默认 5000）自动跳过，避免全图 PPR 线性膨胀。
+  const chunkNodesRequested = opts.ppr?.chunkNodes !== false
+  const maxChunkNodes = Math.max(0, Math.floor(opts.ppr?.maxChunkNodes ?? 5000))
+  const totalChunks = chunkNodesRequested ? store.counts().chunks : 0
+  const useChunkNodes = chunkNodesRequested && totalChunks <= maxChunkNodes
+  const pprChunkNodesSkipped = chunkNodesRequested && !useChunkNodes
+  const chunkNodeIds = new Set<number>()
+  if (useChunkNodes) {
+    for (const pair of store.mentionPairs()) {
+      if (!entityNodeSet.has(pair.entityId)) continue
+      const node = -pair.chunkId
+      if (!Number.isSafeInteger(node) || node === 0) continue
+      if (!chunkNodeIds.has(node)) { chunkNodeIds.add(node); pprNodes.push(node) }
+      pprEdges.push({ src: pair.entityId, dst: node, weight: 1 })
+    }
+  }
+  const pprOpts = opts.ppr === undefined ? undefined : { damping: opts.ppr.damping, iterations: opts.ppr.iterations, tolerance: opts.ppr.tolerance }
+  // chunk-FTS 直达块同时作为 PPR 种子：让段落 PPR 对题面词法命中敏感，而非只靠实体种子
+  const pprSeeds = new Map<number, number>(seeds)
+  if (useChunkNodes) {
+    chunkHits.forEach((h, i) => {
+      const node = -h.chunk.id
+      if (pprSeeds.has(node)) return
+      pprSeeds.set(node, (pprSeeds.get(node) ?? 0) + 4 / (i + 1))
+    })
+  }
+  const { scores, iterations } = runPpr(pprNodes, pprEdges, pprSeeds, pprOpts)
   // 呈现序 = 种子分 ⊕ PPR 分的凸组合（各按最大值归一，各占一半）：
   // 纯 PPR 会把高度数枢纽排到被问实体之前，严格分层则把 PPR 强的桥接实体
   // 挡在种子层后——凸组合让「词法直击」（问题点名实体）与「图邻近」（多跳
@@ -83,7 +136,7 @@ export function searchLocal(store: SqliteGraphStore, question: string, opts: Loc
   let maxSeedW = 0
   for (const w of seeds.values()) if (w > maxSeedW) maxSeedW = w
   let maxPpr = 0
-  for (const v of scores.values()) if (v > maxPpr) maxPpr = v
+  for (const e of entities) { const v = scores.get(e.id) ?? 0; if (v > maxPpr) maxPpr = v }
   const combo = (id: number): number =>
     0.5 * ((seeds.get(id) ?? 0) / maxSeedW) + 0.5 * ((scores.get(id) ?? 0) / maxPpr)
   const topEntities = [...entities]
@@ -103,18 +156,94 @@ export function searchLocal(store: SqliteGraphStore, question: string, opts: Loc
     evidence: [refFor(store, e.relation.srcId)],
   }))
 
-  // 原文证据层（一级）：FTS 直击带分（bm25，负值更相关）优先，
-  // PPR 邻近 chunk 补足（无独立打分 → null），总量受 chunkLimit 钳制
+  // 原文证据层（一级）：FTS 直击（bm25 分）与 PPR chunk 分融合；总量受 chunkLimit 钳制
   const chunkLimit = Math.min(Math.max(opts.chunkLimit ?? 12, 3), 50)
-  const ftsHits = store.searchChunks(terms, chunkLimit)
-  const chunks: EvidenceChunk[] = ftsHits.map(h => toEvidenceChunk(h.chunk, h.score))
-  const seenChunk = new Set(chunks.map(c => `${c.path}:${c.lines}`))
-  for (const c of fitTokenBudget(store.chunksForEntities([...topIds], chunkPerEntity), maxTokens)) {
-    if (chunks.length >= chunkLimit) break
-    const key = `${c.sourcePath}:${c.startLine}-${c.endLine}`
-    if (seenChunk.has(key)) continue
-    seenChunk.add(key)
-    chunks.push(toEvidenceChunk(c))
+  const chunkFusion = opts.chunkFusion ?? 'rrf'
+  const fallbackChunks = fitTokenBudget(store.chunksForEntities([...topIds], chunkPerEntity), maxTokens)
+  let chunks: EvidenceChunk[]
+  if (chunkFusion === 'append') {
+    const ftsHits = store.searchChunks(terms, chunkLimit)
+    chunks = ftsHits.map(h => toEvidenceChunk(h.chunk, h.score))
+    const seenChunk = new Set(chunks.map(c => `${c.path}:${c.lines}`))
+    if (useChunkNodes) {
+      const rankedChunks = [...scores.entries()].filter(([node]) => node < 0)
+        .sort((a, b) => b[1] - a[1] || b[0] - a[0])
+      for (const [node] of rankedChunks) {
+        if (chunks.length >= chunkLimit) break
+        const c = store.getChunkById(-node)
+        if (!c) continue
+        const key = `${c.sourcePath}:${c.startLine}-${c.endLine}`
+        if (seenChunk.has(key)) continue
+        seenChunk.add(key)
+        chunks.push(toEvidenceChunk(c))
+      }
+    }
+    for (const c of fallbackChunks) {
+      if (chunks.length >= chunkLimit) break
+      const key = `${c.sourcePath}:${c.startLine}-${c.endLine}`
+      if (seenChunk.has(key)) continue
+      seenChunk.add(key)
+      chunks.push(toEvidenceChunk(c))
+    }
+  } else {
+    // 倒数秩融合（RRF, k=60）：FTS 词法秩与 chunk PPR 秩各出一票；
+    // 补回被 FTS 截断的 PPR 相关段落，也避免直接按原始 bm25/PPR 量纲相加。
+    const RRF_K = 60
+    const ftsPool = Math.min(Math.max(chunkLimit * 4, 24), 200)
+    const pprPool = Math.min(Math.max(chunkLimit * 4, 24), 200)
+    interface FusedCandidate { key: string; chunk: { sourcePath: string; startLine: number; endLine: number; text: string }; score: number | null; ftsRank: number | null; pprRank: number | null; fallbackRank: number | null }
+    const candidates = new Map<string, FusedCandidate>()
+    const upsert = (key: string, chunk: FusedCandidate['chunk'], patch: Partial<FusedCandidate>): void => {
+      let rec = candidates.get(key)
+      if (rec === undefined) { rec = { key, chunk, score: null, ftsRank: null, pprRank: null, fallbackRank: null }; candidates.set(key, rec) }
+      Object.assign(rec, patch)
+    }
+    const ftsHitsAll = store.searchChunks(terms, ftsPool)
+    ftsHitsAll.forEach((h, i) => {
+      const c = h.chunk
+      upsert(`${c.sourcePath}:${c.startLine}-${c.endLine}`, c, { ftsRank: i + 1, score: h.score })
+    })
+    if (useChunkNodes) {
+      const rankedChunks = [...scores.entries()].filter(([node]) => node < 0).sort((a, b) => b[1] - a[1] || b[0] - a[0])
+      let pprRank = 0
+      for (const [node] of rankedChunks) {
+        if (pprRank >= pprPool) break
+        const c = store.getChunkById(-node)
+        if (!c) continue
+        pprRank++
+        const key = `${c.sourcePath}:${c.startLine}-${c.endLine}`
+        const prior = candidates.get(key)
+        if (prior !== undefined) prior.pprRank = pprRank
+        else upsert(key, c, { pprRank })
+      }
+    }
+    fallbackChunks.forEach((c, i) => {
+      const key = `${c.sourcePath}:${c.startLine}-${c.endLine}`
+      const prior = candidates.get(key)
+      if (prior !== undefined) { if (prior.fallbackRank === null) prior.fallbackRank = i + 1 }
+      else upsert(key, c, { fallbackRank: i + 1 })
+    })
+    const rrfFts = (rank: number | null): number => rank === null ? 0 : 0.85 / (RRF_K + rank)
+    const rrfPpr = (rank: number | null): number => rank === null ? 0 : 0.15 / (RRF_K + rank)
+    const rankedCandidates = [...candidates.values()].sort((a, b) => {
+      const sa = rrfFts(a.ftsRank) + rrfPpr(a.pprRank)
+      const sb = rrfFts(b.ftsRank) + rrfPpr(b.pprRank)
+      if (sb !== sa) return sb - sa
+      if (a.ftsRank !== b.ftsRank) {
+        if (a.ftsRank !== null && b.ftsRank !== null) return a.ftsRank - b.ftsRank
+        return a.ftsRank === null ? 1 : -1
+      }
+      if (a.pprRank !== b.pprRank) {
+        if (a.pprRank !== null && b.pprRank !== null) return a.pprRank - b.pprRank
+        return a.pprRank === null ? 1 : -1
+      }
+      if (a.fallbackRank !== b.fallbackRank) {
+        if (a.fallbackRank !== null && b.fallbackRank !== null) return a.fallbackRank - b.fallbackRank
+        return a.fallbackRank === null ? 1 : -1
+      }
+      return a.key < b.key ? -1 : a.key > b.key ? 1 : 0
+    })
+    chunks = rankedCandidates.slice(0, chunkLimit).map(c => toEvidenceChunk(c.chunk, c.score))
   }
 
   // 社区摘要层（二手）：有摘要才带
@@ -133,7 +262,11 @@ export function searchLocal(store: SqliteGraphStore, question: string, opts: Loc
   return {
     mode: 'local', question,
     entities: evidEntities, relations: evidRelations, chunks, communities,
-    meta: { mode: 'local', seedHits: seedHitTotal, pprIterations: iterations, llmCalls: 0, coverage: coverageOf(store) },
+    meta: {
+      mode: 'local', seedHits: seedHitTotal, pprIterations: iterations, llmCalls: 0, coverage: coverageOf(store),
+      pprChunkNodes: chunkNodeIds.size, relationsFiltered, relationsDownweighted,
+      pprChunkNodesSkipped, chunkFusion,
+    },
   }
 }
 

@@ -152,6 +152,29 @@ export function capabilities(ctx: Context): HostCapabilities {
   return { llm: llmServiceOf(ctx) != null }
 }
 
+// ── Skill 注册面（v0.2：可选服务；缺席/异常一律返回 null，不阻断工具激活）──
+
+export interface SkillsLike {
+  register(definition: unknown): unknown
+}
+
+/** 读取宿主 skills 服务：先 reflect.get 非严格读，退而尝试直接属性读取。 */
+export function skillsServiceOf(ctx: Context): SkillsLike | null {
+  try {
+    const viaReflect = ctx.reflect?.get?.('skills', false)
+    if (viaReflect !== null && typeof viaReflect === 'object' && typeof (viaReflect as SkillsLike).register === 'function') {
+      return viaReflect as SkillsLike
+    }
+  } catch { /* 继续退化路径 */ }
+  try {
+    const direct = (ctx as { skills?: unknown }).skills
+    if (direct !== null && typeof direct === 'object' && typeof (direct as SkillsLike).register === 'function') {
+      return direct as SkillsLike
+    }
+  } catch { /* 服务未注入时属性读取可能抛错 */ }
+  return null
+}
+
 // ── 会话模型路由跟随（0.1.3：插件 model 配置缺省时跟随宿主当前选择）────────
 
 export interface SessionRouteWatcher {

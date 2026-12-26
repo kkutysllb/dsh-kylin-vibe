@@ -11,7 +11,8 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 
-import { GraphRagError, type EvidencePack, type ForgetReport, type ForgetTarget, type IndexReport, type IndexStatus, type Subgraph } from './core/types.ts'
+import { GraphRagError, type AliasMutationResult, type EvidencePack, type ForgetOptions, type ForgetReport, type ForgetTarget, type IdentityOverview, type IndexReport, type IndexStatus, type KnowledgeGaps, type MergeEntitiesResult, type OkfExportOptions, type OkfExportResult, type Subgraph, type UndoMergeResult } from './core/types.ts'
+import type { ProactivePrecheckInput, ProactivePrecheckResult, ProactiveSetPatch, ProactiveStats } from './core/proactive.ts'
 
 // ── 服务契约（0201 §4 + 0207 v2：多知识库）──────────────────────────────────
 
@@ -30,7 +31,8 @@ export interface IndexOptions {
 
 export interface QueryInput {
   readonly question: string
-  readonly mode: 'local' | 'global'
+  /** auto（v0.2）：由确定性规则在 local（关系/细节，零 LLM）与 global（主题/架构）间选择。 */
+  readonly mode: 'local' | 'global' | 'auto'
   readonly maxTokens?: number
   /** 召回测试：证据 chunk 数上限（local，默认 12，钳 5..50）。 */
   readonly topK?: number
@@ -115,7 +117,17 @@ export interface GraphRagProvider {
   cancelIndex(kbId: string): boolean
   query(target: KbRef | undefined, q: QueryInput, cwd?: string): Promise<EvidencePack>
   traverse(target: KbRef | undefined, t: TraverseInput, cwd?: string): Promise<Subgraph>
-  forget(target: KbRef | undefined, inner: ForgetTarget, cwd?: string): Promise<ForgetReport>
+  forget(target: KbRef | undefined, inner: ForgetTarget, cwd?: string, opts?: ForgetOptions): Promise<ForgetReport>
+  /** P2 知识缺口（只读启发式；建议不是结论，不改图谱）。 */
+  gaps(target: KbRef | undefined, cwd?: string, limit?: number): Promise<KnowledgeGaps>
+  /** P2 OKF/Markdown 只读导出：写导出目录并返回文件清单/统计（不改图谱）。 */
+  exportOkf(target: KbRef | undefined, opts?: OkfExportOptions): Promise<OkfExportResult>
+  /** P1 身份管理：别名/归并审计概览、增删别名、手动合并实体（可撤销）。 */
+  identityOverview(target: KbRef | undefined, query?: string, limit?: number, cwd?: string): Promise<IdentityOverview>
+  addEntityAlias(target: KbRef | undefined, entityId: number, alias: string, cwd?: string): Promise<AliasMutationResult>
+  removeEntityAlias(target: KbRef | undefined, entityId: number, alias: string, cwd?: string): Promise<AliasMutationResult>
+  mergeEntities(target: KbRef | undefined, sourceId: number, targetId: number, cwd?: string): Promise<MergeEntitiesResult>
+  undoMerge(target: KbRef | undefined, auditId: number, cwd?: string): Promise<UndoMergeResult>
   /** 审批卡 dry-run 成本估算（0204 §3）：将处理的脏文件数与预计 LLM 调用。
    * 同步实现（scan+diff 纯本地）。 */
   estimate(target: KbRef | undefined, opts: IndexOptions, cwd?: string): { readonly files: number; readonly estCalls: number }
@@ -169,6 +181,11 @@ export interface GraphRagProvider {
     correction?: { readonly s?: string; readonly r?: string; readonly o?: string },
   ): { readonly excluded: boolean; readonly corrected: boolean }
   healthReport(target: KbRef): HealthReport
+
+  // ── 触达层（v0.2 可选；外部 provider 未实现时工具/面板自动降级）──
+  proactiveStats?(): ProactiveStats
+  setProactiveSettings?(patch: ProactiveSetPatch): ProactiveStats
+  proactivePrecheck?(input: ProactivePrecheckInput): Promise<ProactivePrecheckResult>
 }
 
 export interface GraphRagService {

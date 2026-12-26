@@ -6,7 +6,7 @@ import { after, before, describe, test } from 'node:test'
 
 import { fingerprintOf, recomputeCommunities, runLpa, type LpaEdge } from '../src/core/lpa.ts'
 import { runPpr, type PprEdge } from '../src/core/ppr.ts'
-import { searchGlobal, searchLocal, searchTraversal } from '../src/core/search.ts'
+import { searchGlobal, searchLocal, searchTraversal, tripleWeightForPpr } from '../src/core/search.ts'
 import { GraphRagError } from '../src/core/types.ts'
 import { SqliteGraphStore, type ChunkInput, type ExtractionDelta } from '../src/core/graphstore.ts'
 import { computeMentions } from '../src/core/extractor.ts'
@@ -278,6 +278,82 @@ describe('local 种子秩加权 + 凸组合呈现（种子权重精化回归）'
       assert.ok(rank('噪声甲') > rank('阿尔法') || rank('噪声乙') > rank('阿尔法'))
       // PPR 桥接实体（连两端）进前三，压过单端噪声
       assert.ok(rank('贝塔桥') <= 3, `贝塔桥位次 ${rank('贝塔桥')}`)
+    } finally { s.close() }
+  })
+})
+
+describe('P1 chunk 节点入 PPR + 三元组过滤', () => {
+
+  test('chunk 节点：别名只命中实体时，经 co-mention chunk 把质量传给共现实体并补回该 chunk', () => {
+    const s = new SqliteGraphStore(':memory:')
+    try {
+      const src = s.upsertSource({ path: 'co.md', absPath: '/ws/co.md', contentHash: 'hco', sizeBytes: 30, mtimeMs: 1 })
+      const text = 'AlphaMark 与 BetaCo 在同一段出现'
+      s.replaceChunks(src.id, [{ ordinal: 0, startLine: 10, endLine: 12, startCol: 0, endCol: text.length, text, tokenEst: 12 }])
+      const cid = s.getChunks(src.id)[0]!.id
+      const names = ['AlphaMark', 'ZetaOne', 'ZetaTwo', 'ZetaThree', 'BetaCo']
+      // 让 BetaCo 的实体 id 晚于无关零分实体，便于用 topK=2 区分是否经 chunk 获得质量
+      s.applyExtraction({
+        sourceId: src.id, chunkId: cid,
+        entities: names.map(n => ({ normName: n.toLowerCase(), name: n, type: 'module' as const, description: null, confidence: 1 })),
+        relations: [], mentions: computeMentions(text, ['AlphaMark', 'BetaCo']),
+      })
+      const alpha = s.getEntity('alphamark')!
+      assert.equal(s.addAlias(alpha.id, 'LegacyAlias').changed, true)
+      assert.ok(s.findEntitiesByLexical(['LegacyAlias'], 5).some(h => h.entity.id === alpha.id))
+
+      const withChunk = searchLocal(s, 'LegacyAlias', { topK: 2, chunkPerEntity: 0 })
+      assert.equal(withChunk.meta.pprChunkNodes, 1, 'co.md 的 chunk 节点已入 PPR')
+      assert.ok(withChunk.entities.some(e => e.name === 'BetaCo'), '共现实体经 chunk 节点获得传播质量（压过零分干扰实体）')
+      assert.ok(withChunk.chunks.some(c => c.path === 'co.md'), 'PPR chunk 分数把该 chunk 补回证据层')
+
+      const noChunk = searchLocal(s, 'LegacyAlias', { topK: 2, chunkPerEntity: 0, ppr: { chunkNodes: false } })
+      assert.equal(noChunk.meta.pprChunkNodes, 0)
+      assert.ok(!noChunk.entities.some(e => e.name === 'BetaCo'), '关闭 chunk 节点后无实体关系可传播，BetaCo 不在 topK=2')
+      assert.equal(noChunk.chunks.length, 0)
+    } finally { s.close() }
+  })
+
+  test('三元组过滤：排除边被过滤、relates_to 降权、低 confidence 降权；排序与 meta 计数一致', () => {
+    const s = new SqliteGraphStore(':memory:')
+    try {
+      const src = s.upsertSource({ path: 'triple.md', absPath: '/ws/triple.md', contentHash: 'htri', sizeBytes: 10, mtimeMs: 1 })
+      s.replaceChunks(src.id, [{ ordinal: 0, startLine: 1, endLine: 1, startCol: 0, endCol: 6, text: '关系过滤测试语料', tokenEst: 6 }])
+      const cid = s.getChunks(src.id)[0]!.id
+      const names = ['AlphaTarget', 'BetaGeneric', 'GammaSpecific', 'DeltaExcluded', 'EpsilonLow']
+      s.applyExtraction({
+        sourceId: src.id, chunkId: cid,
+        entities: names.map(n => ({ normName: n.toLowerCase(), name: n, type: 'module' as const, description: null, confidence: 1 })),
+        relations: [
+          { srcNorm: 'alphatarget', dstNorm: 'betageneric', type: 'relates_to', description: null, confidence: 1 },
+          { srcNorm: 'alphatarget', dstNorm: 'gammaspecific', type: 'uses', description: null, confidence: 1 },
+          { srcNorm: 'alphatarget', dstNorm: 'deltaexcluded', type: 'uses', description: null, confidence: 0.8 },
+          { srcNorm: 'alphatarget', dstNorm: 'epsilonlow', type: 'uses', description: null, confidence: 0.1 },
+        ],
+        mentions: [],
+      })
+      const excluded = s.allRelations().find(r => r.type === 'uses' && r.dstId === s.getEntity('deltaexcluded')!.id)!
+      s.excludeRelation(excluded.id)
+      const pack = searchLocal(s, 'AlphaTarget', { topK: 10 })
+      const namesOut = pack.entities.map(e => e.name)
+      const rank = (n: string): number => namesOut.indexOf(n) + 1
+      assert.ok(rank('AlphaTarget') === 1, `种子实体应第一（实际 ${rank('AlphaTarget')}）`)
+      assert.ok(rank('GammaSpecific') < rank('BetaGeneric'), `具体 uses 应高于泛化 relates_to：Gamma=${rank('GammaSpecific')} Beta=${rank('BetaGeneric')}`)
+      assert.ok(rank('BetaGeneric') < rank('EpsilonLow'), `泛化边权重 0.25 应高于 0.1 置信度边：Beta=${rank('BetaGeneric')} Epsilon=${rank('EpsilonLow')}`)
+      assert.ok(rank('DeltaExcluded') > rank('EpsilonLow') || !namesOut.includes('DeltaExcluded'), '已排除边不向 DeltaExcluded 传质量')
+      assert.equal(pack.meta.relationsFiltered, 1)
+      assert.equal(pack.meta.relationsDownweighted, 1)
+      assert.equal(pack.meta.pprChunkNodes, 0)
+      // 消融开关：关闭三元组权重后恢复旧行为（排除边也传播、无计数）
+      const rawPack = searchLocal(s, 'AlphaTarget', { topK: 10, ppr: { tripleWeights: false } })
+      const rawNames = rawPack.entities.map(e => e.name)
+      assert.ok(rawNames.indexOf('DeltaExcluded') < rawNames.indexOf('EpsilonLow'), 'raw PPR 中排除边仍向 DeltaExcluded 传质量（仅测试消融）')
+      assert.equal(rawPack.meta.relationsFiltered, 0)
+      assert.equal(rawPack.meta.relationsDownweighted, 0)
+      // 纯函数边界
+      assert.deepEqual(tripleWeightForPpr({ type: 'relates_to', weight: 2, confidence: 0.5 }), { weight: 0.25, filtered: false, downweighted: true })
+      assert.deepEqual(tripleWeightForPpr({ type: 'uses', weight: 1, confidence: -1 }), { weight: 0, filtered: true, downweighted: false })
+      assert.equal(tripleWeightForPpr({ type: 'uses', weight: 1, confidence: 0.4 }).weight, 0.4)
     } finally { s.close() }
   })
 })

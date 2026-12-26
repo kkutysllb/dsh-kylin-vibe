@@ -16,6 +16,93 @@ export interface KbView {
   readonly relations: number
   readonly communities: number
   readonly progress: ProgressView | null
+  /** v0.2：累计 LLM 成本 / 索引器版本与配置指纹（旧 provider 可缺省）。 */
+  readonly cost?: KbCostView
+  readonly indexer?: KbIndexerView
+}
+
+export interface KbCostView {
+  readonly llmCalls: number
+  readonly tokensIn: number
+  readonly tokensOut: number
+  readonly batches: number
+  readonly failedBatches: number
+  readonly abortedBatches: number
+  readonly lastBatchAt: number | null
+}
+
+export interface KbIndexerView {
+  readonly version: string
+  readonly configHash: string
+  readonly codeExtract: 'llm' | 'hybrid' | 'deterministic'
+  readonly lastDeterministicFiles: number
+  readonly recordedAt: number | null
+  readonly currentConfigHash?: string
+  readonly configStale?: boolean
+}
+
+export type ProactiveModeView = 'off' | 'hint' | 'evidence'
+
+export interface ProactiveEventView {
+  readonly at: number
+  readonly sessionId?: string
+  readonly kbId: string
+  readonly kbName: string
+  readonly mode: 'hint' | 'evidence'
+  readonly intent?: string
+  readonly intentLabel?: string
+  readonly question: string
+  readonly results: number
+  readonly entities: number
+  readonly relations: number
+  readonly staleFiles: number
+}
+
+export interface ProactiveView {
+  readonly settings: { readonly mode: ProactiveModeView; readonly disabledKbIds: readonly string[] }
+  readonly last: ProactiveEventView | null
+  readonly recent: readonly ProactiveEventView[]
+  readonly totals: { readonly attempts: number; readonly withResults: number; readonly hints: number; readonly evidence: number }
+}
+
+/** P1 身份管理：别名 / 合并审计视图。 */
+export interface IdentityEntityView {
+  readonly id: number
+  readonly name: string
+  readonly type: string
+  readonly degree: number
+  readonly communityId: number | null
+  readonly aliases: readonly string[]
+}
+
+export interface MergeAuditView {
+  readonly id: number
+  readonly sourceId: number | null
+  readonly targetId: number
+  readonly sourceName: string
+  readonly targetName: string
+  readonly rule: string
+  readonly score: number
+  readonly at: number
+  readonly undoneAt: number | null
+  readonly canUndo: boolean
+}
+
+export interface AliasAuditView {
+  readonly id: number
+  readonly entityId: number
+  readonly alias: string
+  readonly action: 'add' | 'remove'
+  readonly actor: 'auto' | 'user'
+  readonly at: number
+}
+
+export interface IdentityOverviewView {
+  readonly kbName: string
+  readonly ruleVersion: string
+  readonly entities: readonly IdentityEntityView[]
+  readonly merges: readonly MergeAuditView[]
+  readonly aliasAudit: readonly AliasAuditView[]
 }
 
 export interface ProgressView {
@@ -46,6 +133,7 @@ export interface IndexReportView {
 
 export interface Snapshot {
   readonly kbs: readonly KbView[]
+  readonly proactive?: ProactiveView
 }
 
 export interface CreateKbInput {

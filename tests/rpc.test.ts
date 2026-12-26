@@ -222,3 +222,104 @@ describe('rpc channel registration', () => {
     assert.equal(res.statusCode, 405)
   })
 })
+
+describe('v0.2 rpc proactive 设置/快照', () => {
+  function providerWithProactive(): { provider: GraphRagProvider; current: () => { mode: string; disabledKbIds: string[] } } {
+    let settings: { mode: 'off' | 'hint' | 'evidence'; disabledKbIds: string[] } = { mode: 'off', disabledKbIds: [] }
+    const stats = () => ({ settings: { mode: settings.mode, disabledKbIds: [...settings.disabledKbIds] }, last: null, recent: [], totals: { attempts: 0, withResults: 0, hints: 0, evidence: 0 } })
+    const provider = {
+      id: 'fake',
+      listKbs: () => [{ id: 'kb1', name: '库一', roots: ['/ws'], description: null, managed: 'user', createdAt: 1, lastIndexedAt: null }],
+      status: async () => ({
+        files: { indexed: 1, stale: 0, quarantined: 0, skippedBinary: 0 },
+        graph: { entities: 2, relations: 1, communities: 1 },
+        cost: { llmCalls: 3, tokensIn: 100, tokensOut: 20, batches: 1, failedBatches: 0, abortedBatches: 0, lastBatchAt: 10 },
+        indexer: { version: 'v-test', configHash: 'abcdef012345', codeExtract: 'hybrid', lastDeterministicFiles: 1, recordedAt: 10, configStale: false },
+      }),
+      progress: () => null,
+      proactiveStats: () => stats(),
+      setProactiveSettings: (patch: { mode?: 'off' | 'hint' | 'evidence'; disabledKbIds?: string[] }) => {
+        settings = { mode: patch.mode ?? settings.mode, disabledKbIds: patch.disabledKbIds ?? settings.disabledKbIds }
+        return stats()
+      },
+      exportOkf: async () => ({
+        format: 'okf-markdown-v1', kbName: '库一', outDir: '/tmp/okf-out', generatedAt: 1, files: [],
+        stats: { entities: 2, relations: 1, communities: 1, files: 0, bytes: 0 }, note: '只读',
+      }),
+      identityOverview: async () => ({ kbName: '库一', ruleVersion: 'norm-name-v1', entities: [], merges: [], aliasAudit: [] }),
+      addEntityAlias: async () => ({ entity: { id: 1, name: '实体', type: 'module', degree: 0, communityId: null, aliases: ['别名'] }, changed: true }),
+      removeEntityAlias: async () => ({ entity: { id: 1, name: '实体', type: 'module', degree: 0, communityId: null, aliases: [] }, changed: true }),
+      mergeEntities: async () => ({
+        audit: { id: 7, sourceId: 1, targetId: 2, sourceName: 'A', targetName: 'B', rule: 'manual-merge', score: 1, at: 1, undoneAt: null, canUndo: true },
+        target: { id: 2, name: 'B', type: 'module', degree: 1, communityId: null, aliases: ['A'] },
+      }),
+      undoMerge: async () => ({
+        audit: { id: 7, sourceId: 1, targetId: 2, sourceName: 'A', targetName: 'B', rule: 'manual-merge', score: 1, at: 1, undoneAt: 2, canUndo: false },
+        restored: [],
+      }),
+    } as unknown as GraphRagProvider
+    return { provider, current: () => settings }
+  }
+
+  test('snapshot 带 proactive 统计 + 每库 cost/indexer；setProactive 更新并校验', async () => {
+    const service = new GraphRagServiceImpl()
+    const { provider, current } = providerWithProactive()
+    service.register(provider)
+    const resolve = (pin?: string): GraphRagProvider => service.resolve(pin)
+    const signal = new AbortController().signal
+
+    const snap = await handleKbRpc(resolve, 'snapshot', {}, signal) as { ok: true; value: any }
+    assert.equal(snap.ok, true)
+    assert.equal(snap.value.proactive.settings.mode, 'off')
+    assert.equal(snap.value.kbs[0].cost.llmCalls, 3)
+    assert.equal(snap.value.kbs[0].indexer.configHash, 'abcdef012345')
+
+    const set = await handleKbRpc(resolve, 'setProactive', { mode: 'hint', disabledKbIds: ['kb1', 'kb2'] }, signal) as { ok: true; value: any }
+    assert.equal(set.ok, true)
+    assert.equal(set.value.settings.mode, 'hint')
+    assert.deepEqual(set.value.settings.disabledKbIds, ['kb1', 'kb2'])
+    assert.deepEqual(current(), { mode: 'hint', disabledKbIds: ['kb1', 'kb2'] })
+
+    const bad = await handleKbRpc(resolve, 'setProactive', { mode: 'always' }, signal) as { ok: false; error: { code: string } }
+    assert.equal(bad.ok, false)
+    assert.equal(bad.error.code, 'INVALID')
+    assert.equal(current().mode, 'hint', '非法模式不得写入')
+    const exp = await handleKbRpc(resolve, 'exportOkf', { id: 'kb1' }, signal) as { ok: true; value: { format: string; outDir: string; stats: { files: number } } }
+    assert.equal(exp.ok, true)
+    assert.equal(exp.value.format, 'okf-markdown-v1')
+    assert.equal(exp.value.outDir, '/tmp/okf-out')
+
+    const ids = await handleKbRpc(resolve, 'identity', { id: 'kb1', query: '实', limit: 10 }, signal) as { ok: true; value: { ruleVersion: string } }
+    assert.equal(ids.ok, true)
+    assert.equal(ids.value.ruleVersion, 'norm-name-v1')
+    const addA = await handleKbRpc(resolve, 'addAlias', { id: 'kb1', entityId: 1, alias: '别名' }, signal) as { ok: true; value: { changed: boolean } }
+    assert.equal(addA.ok, true)
+    assert.equal(addA.value.changed, true)
+    const badA = await handleKbRpc(resolve, 'addAlias', { id: 'kb1', entityId: 0, alias: 'x' }, signal) as { ok: false; error: { code: string } }
+    assert.equal(badA.ok, false)
+    assert.equal(badA.error.code, 'INVALID')
+    const rmA = await handleKbRpc(resolve, 'removeAlias', { id: 'kb1', entityId: 1, alias: '别名' }, signal) as { ok: true; value: { changed: boolean } }
+    assert.equal(rmA.ok, true)
+    const mg = await handleKbRpc(resolve, 'mergeEntities', { id: 'kb1', sourceId: 1, targetId: 2 }, signal) as { ok: true; value: { audit: { id: number; rule: string } } }
+    assert.equal(mg.ok, true)
+    assert.equal(mg.value.audit.id, 7)
+    assert.equal(mg.value.audit.rule, 'manual-merge')
+    const un = await handleKbRpc(resolve, 'undoMerge', { id: 'kb1', auditId: 7 }, signal) as { ok: true; value: { audit: { canUndo: boolean } } }
+    assert.equal(un.ok, true)
+    assert.equal(un.value.audit.canUndo, false)
+    const badMg = await handleKbRpc(resolve, 'mergeEntities', { id: 'kb1', sourceId: 0, targetId: 2 }, signal) as { ok: false; error: { code: string } }
+    assert.equal(badMg.ok, false)
+    assert.equal(badMg.error.code, 'INVALID')
+  })
+
+  test('provider 无 setProactiveSettings → INVALID（旧 provider 兼容降级）', async () => {
+    const service = new GraphRagServiceImpl()
+    service.register(fakeProvider())
+    const res = await handleKbRpc(pin => service.resolve(pin), 'setProactive', { mode: 'hint' }, new AbortController().signal) as { ok: false; error: { code: string } }
+    assert.equal(res.ok, false)
+    assert.equal(res.error.code, 'INVALID')
+    const snap = await handleKbRpc(pin => service.resolve(pin), 'snapshot', {}, new AbortController().signal) as { ok: true; value: Record<string, unknown> }
+    assert.equal(snap.ok, true)
+    assert.equal('proactive' in snap.value, false, '旧 provider 快照不带 proactive 字段（JSON 也会省略）')
+  })
+})

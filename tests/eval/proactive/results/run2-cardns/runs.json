@@ -1,0 +1,2083 @@
+[
+  {
+    "arm": "cardns",
+    "taskId": "A01",
+    "bucket": "relation",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 6265,
+    "finalText": "「下单成功后」的主链路是一串同步调用，订单编排服务在其中充当唯一的编排者。证据见 `docs/01-overview.md:1-7`，代码实现在 `repo/src/order-orchestrator.ts:1-19` 中得到一致印证。\n\n## 主调用链（按顺序依次调用）\n\n1. **API 网关** 接收用户提交的订单（入口）\n2. **订单编排服务** 创建订单\n3. **风控服务**：做下单前置检查（含黑名单拦截），通过 RPC 调用\n4. **优惠计算服务**：计算订单优惠，通过 RPC 调用（规则存放在促销配置中心）\n5. **库存锁定服务**：经 `inventory-client` 适配器，通过 HTTP 调用 `reserveStock` 接口预占库存（超时 2 秒、失败重试 1 次、1 分钟内失败率超过 50% 时熔断）\n6. **支付路由服务**：按 `channel_policy` 策略表选择支付渠道（主力通道为星港通，备通道为河道支付）\n7. **支付网关**：完成扣款（外部支付网关）\n\n调用顺序对应 `repo/src/order-orchestrator.ts:11-16`：\n\n```\nriskCheck(orderId) → calculatePromo(amount) → reserveStock(orderId) → routePayment(...)\n```\n\n## 后续异步调用与补偿（不属于同步主链路）\n\n- **订单状态变更后**：订单编排服务作为生产者，通过 **星港事件总线** 异步发布订单事件，由 **通知服务** 与 **对账服务** 消费（`docs/01-overview.md:1-7`、`docs/06-events-notification.md:1-7`）。\n- **支付失败时**：支付路由服务扣款失败会回调订单编排服务，订单状态机进入 `PAY_FAILED`，随后 **补偿任务** 在 5 分钟后重试，最多 3 次（`docs/02-order-orchestrator.md:1-7`）。\n- **二次核验**：支付路由服务在选渠前还会调用一次 **风控服务** 做二次核验（`docs/04-payment.md:1-9`、`docs/05-promo-risk.md:1-7`）。\n\n> 简短总结：**订单编排服务 → 风控服务 → 优惠计算服务 → 库存锁定服务(reserveStock) → 支付路由服务 → 支付网关**，之后通过事件总线异步通知通知服务与对账服务。",
+    "factsHit": 4,
+    "factsTotal": 4,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/01-overview.md:1-7",
+      "repo/src/order-orchestrator.ts:1-19",
+      "repo/src/order-orchestrator.ts:11-16",
+      "docs/06-events-notification.md:1-7",
+      "docs/02-order-orchestrator.md:1-7",
+      "docs/04-payment.md:1-9",
+      "docs/05-promo-risk.md:1-7"
+    ],
+    "toolNames": [
+      "bash",
+      "graphrag_graph",
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query",
+      "graphrag_graph"
+    ],
+    "evidenceTools": [
+      "graphrag_query",
+      "graphrag_graph"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 13063,
+    "outputTokens": 1087,
+    "cachedTokens": 23552,
+    "totalUsageTokens": 37702,
+    "steps": 3,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 8,
+      "thinking": 3,
+      "tool_call": 5,
+      "tool_result": 5,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "A02",
+    "bucket": "relation",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 10592,
+    "finalText": "## 结论\n\n修改库存锁定服务 `reserveStock` 预占接口（参数或返回值）后，**必须同步调整 3 处、并回归 1 类测试**；支付路由服务与通知服务**不需要**跟着改。\n\n### 必须同步调整的地方\n\n| # | 影响点 | 具体位置 / 说明 | 证据 |\n|---|--------|----------------|------|\n| 1 | **订单编排服务的适配器 inventory-client** | 封装了 `reserveStock(orderId: string): boolean`，并定义调用约束常量 `RESERVE_TIMEOUT_MS = 2000`、`RESERVE_RETRIES = 1`，同时从 `inventory-ledger` 导入 `deduct`。接口签名变化后，参数和返回类型都要在这里调整 | `repo/src/inventory-client.ts` 1-8；`docs/02-order-orchestrator.md` 1-7 |\n| 2 | **订单编排服务的调用点 createOrder** | `const stock = reserveStock(orderId)`，当前只按 boolean 判断，预占失败返回 `'RESERVE_FAILED'`。如果返回值改为对象或错误码，这里的分支逻辑要跟着改 | `repo/src/order-orchestrator.ts` 1-19 |\n| 3 | **库存补偿任务** | 文档明确点名：修改预占接口返回值或参数，除库存锁定服务自身外，还必须同步修改订单编排服务适配器（inventory-client）和**库存补偿任务** | `docs/02-order-orchestrator.md` 1-7；图谱关系 `库存补偿任务 depends_on reserveStock` |\n| 4 | **对应的契约测试** | 必须回归 `reserveStock` 的契约测试 | `docs/02-order-orchestrator.md` 1-7；图谱 `契约测试 tests reserveStock` |\n\n### 需要评估的下游\n\n- **库存台账服务**：库存锁定服务的预占结果最终交给库存台账服务落库扣减，因此如果接口变更波及预占结果的写入结构或超时释放语义（预占超时 30 秒、延迟队列每分钟扫描释放），库存台账服务这一侧也要评估 | `docs/03-inventory.md` 1-9\n- **订单编排侧的稳定性配置**：调用超时 2 秒、重试 1 次、1 分钟内失败率超过 50% 时熔断；接口耗时或返回语义变化会影响这些配置，需要与 `inventory-client` 中的 `RESERVE_TIMEOUT_MS` 和 `RESERVE_RETRIES` 对齐 | `docs/02-order-orchestrator.md` 1-7；`repo/src/inventory-client.ts` 1-8；`docs/08-evolution.md` 1-13\n\n### 不需要同步改的部分\n\n- **支付路由服务**、**通知服务**：不直接依赖 `reserveStock` 接口 | `docs/02-order-orchestrator.md` 1-7\n- 对账服务只通过事件总线消费订单事件，与预占接口无直接耦合 | `docs/01-overview.md` 1-7\n\n> 说明：上述引用来自已索引知识库 chunks（`docs/02-order-orchestrator.md`、`docs/03-inventory.md`、`repo/src/inventory-client.ts`、`repo/src/order-orchestrator.ts`）；当前工作区实际只有 `README.md`、`config.yaml`、`logger.ts`，因此源文件内容以索引 chunk 为准。",
+    "factsHit": 3,
+    "factsTotal": 3,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "repo/src/inventory-client.ts",
+      "docs/02-order-orchestrator.md",
+      "repo/src/order-orchestrator.ts",
+      "docs/03-inventory.md",
+      "docs/08-evolution.md",
+      "docs/01-overview.md",
+      "README.md",
+      "config.yaml"
+    ],
+    "toolNames": [
+      "SearchError",
+      "bash",
+      "glob",
+      "graphrag_graph",
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query",
+      "graphrag_graph"
+    ],
+    "evidenceTools": [
+      "graphrag_query",
+      "graphrag_graph"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 20051,
+    "outputTokens": 2135,
+    "cachedTokens": 95360,
+    "totalUsageTokens": 117546,
+    "steps": 6,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 14,
+      "thinking": 6,
+      "tool_call": 8,
+      "tool_result": 8,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "A03",
+    "bucket": "relation",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 12051,
+    "finalText": "## 两者的关系\n\n**库存锁定服务是上游的库存预占执行方，库存台账服务是下游的真实库存唯一事实源。**\n\n- 库存锁定服务负责高并发场景下的库存预占，预占数据写入 **Redis**；预占结果最终交给 **库存台账服务** 完成落库扣减，库存台账服务是真实库存的唯一事实源，两者按 **最终一致** 的方式衔接（`docs/03-inventory.md:1-5`、`docs/01-overview.md:1-7`）。\n- 关系是“预占 + 落库”的分工：库存锁定服务不持有真实库存，只做高并发预占与释放；库存台账服务负责最终的账实记录（`docs/08-evolution.md:1-13`）。\n- 在降级路径下，Redis 不可用时，库存锁定服务通过开关 `inventory.fallback=db`，用数据库 **乐观锁** 做预占，再**异步写入库存台账**（`docs/03-inventory.md:9`）。\n\n## 超时释放的归属\n\n超时释放是**库存锁定服务自身**的内部机制，不是库存台账服务发起的：\n\n- 预占超时阈值设为 **30 秒**，依据是全链路压测的下单耗时 99 分位为 8 秒，为网络抖动和慢请求留出余量（`docs/03-inventory.md:7`）。\n- 预占超时后由 **延迟队列** 每分钟扫描一次并释放库存（`docs/03-inventory.md:7`）。这属于库存锁定服务对 Redis 预占的回收，用于防止库存被长期占用，并避免超卖。\n\n## 库存最终由谁落库\n\n**最终由库存台账服务落库。**\n\n- 文档明确：预占结果最终交给 **库存台账服务** 落库扣减，它是真实库存的唯一事实源（`docs/03-inventory.md:5`）。\n- 代码层面，台账服务实现为 `inventory-ledger`，提供 `deduct`（扣减）和 `release`（释放）函数（`repo/src/inventory-ledger.ts:1-7`）；订单侧的适配器 `inventory-client` 直接 `import { deduct } from './inventory-ledger'`，并封装 `reserveStock`（`repo/src/inventory-client.ts:1-8`）；订单编排侧通过 `reserveStock` 调用该预占接口（`repo/src/order-orchestrator.ts` 中的 `createOrder` 调用 `reserveStock`，见图谱边 evidence `repo/src/order-orchestrator.ts:1-19`）。\n\n## 需要说明的一点\n\n现有文档只明确说明：“预占结果最终交给台账落库”以及“降级时异步写入台账”；**没有明确写出“超时释放如何回写台账”**这一具体路径。因此，可以确定的是：超时释放由库存锁定服务的延迟队列完成 Redis 端的库存回收，最终账实口径以库存台账服务为准。",
+    "factsHit": 3,
+    "factsTotal": 3,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/03-inventory.md:1-5",
+      "docs/01-overview.md:1-7",
+      "docs/08-evolution.md:1-13",
+      "docs/03-inventory.md:9",
+      "docs/03-inventory.md:7",
+      "docs/03-inventory.md:5",
+      "repo/src/inventory-ledger.ts:1-7",
+      "repo/src/inventory-client.ts:1-8"
+    ],
+    "toolNames": [
+      "glob",
+      "graphrag_graph",
+      "graphrag_query",
+      "graphrag_status",
+      "read"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query",
+      "graphrag_graph"
+    ],
+    "evidenceTools": [
+      "graphrag_query",
+      "graphrag_graph"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 22398,
+    "outputTokens": 1842,
+    "cachedTokens": 77184,
+    "totalUsageTokens": 101424,
+    "steps": 5,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 12,
+      "thinking": 5,
+      "tool_call": 9,
+      "tool_result": 9,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "A04",
+    "bucket": "relation",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 6090,
+    "finalText": "支付路由服务失败后，补偿调用链如下：\n\n1. **支付路由服务扣款失败**：先由支付路由服务内部自动重试 **2 次**（`docs/04-payment.md:1-9`）。\n2. **重试后仍失败时，回调订单编排服务**：由订单编排服务负责后续状态处理（`docs/04-payment.md:1-9`、`docs/08-evolution.md:1-13`）。\n3. **订单状态机进入 `PAY_FAILED`**：也就是失败态（`docs/02-order-orchestrator.md:1-7`）。\n4. **补偿任务被触发**：**5 分钟后重试，最多重试 3 次**（`docs/02-order-orchestrator.md:1-7`）。\n\n因此，失败后会**回到订单编排服务**，订单进入 **`PAY_FAILED`** 状态，再由补偿任务按 5 分钟间隔最多重试 3 次。另有一条兜底机制：支付路由服务负责**掉单探测**，用于实时差异；对账服务则做 T+1 对账（`docs/07-reconciliation.md:1-5`）。",
+    "factsHit": 3,
+    "factsTotal": 3,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/04-payment.md:1-9",
+      "docs/08-evolution.md:1-13",
+      "docs/02-order-orchestrator.md:1-7",
+      "docs/07-reconciliation.md:1-5"
+    ],
+    "toolNames": [
+      "FsError",
+      "bash",
+      "glob",
+      "graphrag_query",
+      "graphrag_status",
+      "grep",
+      "read"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 7780,
+    "outputTokens": 822,
+    "cachedTokens": 45312,
+    "totalUsageTokens": 53914,
+    "steps": 4,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 10,
+      "thinking": 4,
+      "tool_call": 6,
+      "tool_result": 6,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "A05",
+    "bucket": "relation",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 4107,
+    "finalText": "## 不直接读订单库的原因\n\n**核心目标是削峰，并降低订单主库的读取压力。** 通知服务只处理订单状态变更的通知，不需要访问订单主库；如果它直接读取订单库，就会给订单主库增加额外的读取流量。改用事件驱动后，通知服务不再直接读取订单库，订单库的读取压力因此下降（`docs/06-events-notification.md:1-7`）。\n\n从整体设计取舍来看，这种安排属于“**削峰与解耦**”：订单状态事件通过事件总线传递，通知服务不直接读取订单库（`docs/08-evolution.md:1-13`）。除通知服务外，对账服务也同样采用消费订单事件、不直接读取订单主库的方式（`docs/07-reconciliation.md:1-5`）。\n\n## 接收订单事件的方式\n\n通知服务通过 **星港事件总线** 接收订单事件，是总线上的**消费者**：\n\n- **生产者**：订单编排服务；它会在订单状态变更后发布订单事件（`docs/02-order-orchestrator.md:1-7`）。\n- **消费者**：通知服务和**对账服务**（`docs/01-overview.md:1-7`、`docs/06-events-notification.md:1-7`）。\n- **迁移节奏**：2026 年 2 月，星港事件总线启用，并逐步替换订单编排服务对通知服务的同步调用；**通知服务最后迁移**（2026 年 6 月完成），因为它的下游通道最多、回归成本最高。\n- **演进约束**：消息体新增字段时，必须先更新 **schema registry**，再同步修改通知服务和对账服务这两个消费者；否则消费者会出现**反序列化失败**（`docs/06-events-notification.md:1-7`）。",
+    "factsHit": 3,
+    "factsTotal": 3,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/06-events-notification.md:1-7",
+      "docs/08-evolution.md:1-13",
+      "docs/07-reconciliation.md:1-5",
+      "docs/02-order-orchestrator.md:1-7",
+      "docs/01-overview.md:1-7"
+    ],
+    "toolNames": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 7515,
+    "outputTokens": 694,
+    "cachedTokens": 15104,
+    "totalUsageTokens": 23313,
+    "steps": 2,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 2,
+      "tool_result": 2,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "A06",
+    "bucket": "relation",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 6833,
+    "finalText": "## 结论\n\n**支付路由服务依赖的策略表是 `channel_policy`（支付渠道策略表）。**\n\n## 依赖关系\n\n- 支付路由服务读取 `channel_policy` 来选择支付渠道：主力通道是星港通，备通道是河道支付；扣款失败时会自动重试 2 次。该表由**渠道运营后台**维护。`docs/04-payment.md:1-9`\n- 这张策略表是在 2025 年 8 月支付路由服务从订单编排服务中拆出时确立的，该次拆分是为接入河道支付并做灰度发布做准备；拆分后，策略配置落入 `channel_policy`。`docs/08-evolution.md:1-13`\n- 知识图谱中的对应边是 `支付路由服务 uses channel_policy`、`对账服务 uses channel_policy`、`渠道运营后台 configures channel_policy`（证据：`docs/01-overview.md:1-7`、`docs/04-payment.md:1-9`）。\n\n## `channel_policy` 表结构变更的影响面\n\n文档明确列出了 **3 个直接影响方**，原文写道：“**channel_policy 表结构变更会影响渠道运营后台、支付路由服务本身和对账服务（对账读取 channel_code）**。”`docs/04-payment.md:1-9`\n\n| 影响方 | 影响点 | 证据 |\n|---|---|---|\n| **支付路由服务** | `channel_policy` 是其选渠的直接读取方，字段或结构变更会直接影响选渠逻辑 | `docs/04-payment.md:1-9` |\n| **对账服务** | 读取 `channel_policy` 中的渠道信息，并读取支付路由写入的 `channel_code`；T+1 对账依赖这些字段 | `docs/07-reconciliation.md:1-5` |\n| **渠道运营后台** | 该表的维护方，读取和写入操作都会受结构变更影响 | `docs/04-payment.md:1-9` |\n\n补充说明，以免混淆影响面：\n\n- **订单编排服务不属于直接读取方**。它只是主链路中调用支付路由服务的上游，不直接持有支付渠道逻辑（`docs/01-overview.md:1-7`）。它的接口变更影响面另有所指，涉及的是 `reserveStock` 接口，与 `channel_policy` 无关（`docs/02-order-orchestrator.md:1-7`）。\n- **风控服务、支付网关、星港通/河道支付**是在运行时与支付路由交互的，分别对应二次核验、扣款和通道；它们不读取 `channel_policy` 表。因此，它们不因表结构变更被列为文档影响方；但所选渠道的枚举或语义发生变化时，仍需回归通道侧。\n- 知识图谱的反向遍历（`channel_policy` 的 `in` 邻居）只命中了上述直连的 3 个实体，说明当前图谱覆盖范围内不存在第四方直接依赖。\n\n## 依据与可信度\n\n知识库“星港评测库”共索引了 16 个文件、101 个实体、130 条关系，陈旧文件为 0，因此结论可代表当前文档状态。核心证据是 `docs/04-payment.md:1-9` 与 `docs/07-reconciliation.md:1-5`；`docs/01-overview.md:1-7` 及 `docs/08-evolution.md:1-13` 提供佐证。社区摘要是二手的 LLM 信息，上面的结论已经回到原文 chunks 核对。",
+    "factsHit": 3,
+    "factsTotal": 3,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/04-payment.md:1-9",
+      "docs/08-evolution.md:1-13",
+      "docs/01-overview.md:1-7",
+      "docs/07-reconciliation.md:1-5",
+      "docs/02-order-orchestrator.md:1-7"
+    ],
+    "toolNames": [
+      "graphrag_graph",
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query",
+      "graphrag_graph"
+    ],
+    "evidenceTools": [
+      "graphrag_query",
+      "graphrag_graph"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 8080,
+    "outputTokens": 1378,
+    "cachedTokens": 29824,
+    "totalUsageTokens": 39282,
+    "steps": 3,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 8,
+      "thinking": 3,
+      "tool_call": 3,
+      "tool_result": 3,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "A07",
+    "bucket": "relation",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 7881,
+    "finalText": "## 结论\n\n事件总线消息体新增字段时，需要同步修改的消费者一共有 **2 个**：**通知服务** 和 **对账服务**。\n\n**依据**：`docs/06-events-notification.md` 1-7 行明确写道：“事件总线消息体新增字段时，必须先更新 schema registry，再同步修改 **通知服务** 和 **对账服务** 两个消费者，否则会出现反序列化失败。”\n\n## 影响面明细\n\n| 角色 | 模块 | 受影响原因 |\n|---|---|---|\n| 生产者 | **订单编排服务** | 该服务作为事件总线的生产者发布订单事件，新增字段时需要修改消息体的定义（`docs/06-events-notification.md` 1-7、`docs/02-order-orchestrator.md` 1-7） |\n| 消费者 1 | **通知服务** | 该服务消费订单事件；它不直接读订单库，完全依赖事件消息体（`docs/06-events-notification.md` 1-7、`docs/06-events-notification.md` 1-7 中的“订单库读压力下降”） |\n| 消费者 2 | **对账服务** | 该服务消费事件总线上的订单事件；它不直接读订单主库，同时依赖 `channel_code` 等字段（`docs/07-reconciliation.md` 1-5、`docs/01-overview.md` 1-7） |\n| 前置依赖 | **schema registry** | 新增字段前，必须先更新 schema registry（注册表）；否则，消费方会反序列化失败（`docs/06-events-notification.md` 1-7、`docs/08-evolution.md` 1-13） |\n\n## 风险与顺序约束\n\n1. **必须先更新 schema registry**，再同步修改两个消费者，否则会出现 **反序列化失败**（`docs/06-events-notification.md` 1-7；知识图谱中的风险实体“反序列化失败”同时关联通知服务与对账服务）。\n2. **通知服务的回归成本最高**：它是最后一个完成迁移的消费者（2026 年 6 月），自身的下游通知通道最多，因此新增字段时，它的验证优先级应最高（`docs/06-events-notification.md` 1-7、`docs/08-evolution.md` 1-13）。\n3. **不受此变更波及的模块**：支付路由服务、库存锁定服务、风控服务、优惠计算服务均未出现在事件总线的消费关系里；它们的依赖是同步调用或回调链路（如支付失败回调订单编排服务），而不是事件消息体（`docs/01-overview.md` 1-7、`docs/02-order-orchestrator.md` 1-7、`docs/04-payment.md` 1-9）。\n\n> 说明：证据来自知识图谱检索到的 chunks（路径为 `docs/*.md`）。本次工作区的 `read` 直接读取这些路径时返回 not found，因此以上引用以图谱索引到的原文片段为准。",
+    "factsHit": 2,
+    "factsTotal": 2,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/06-events-notification.md",
+      "docs/02-order-orchestrator.md",
+      "docs/07-reconciliation.md",
+      "docs/01-overview.md",
+      "docs/08-evolution.md",
+      "docs/04-payment.md"
+    ],
+    "toolNames": [
+      "FsError",
+      "glob",
+      "graphrag_graph",
+      "graphrag_query",
+      "graphrag_status",
+      "grep",
+      "read"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query",
+      "graphrag_graph"
+    ],
+    "evidenceTools": [
+      "graphrag_query",
+      "graphrag_graph"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 18743,
+    "outputTokens": 1461,
+    "cachedTokens": 60544,
+    "totalUsageTokens": 80748,
+    "steps": 5,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 12,
+      "thinking": 5,
+      "tool_call": 9,
+      "tool_result": 9,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "A08",
+    "bucket": "relation",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 7815,
+    "finalText": "## 一、优惠计算服务的规则配置位置\n\n优惠计算服务本身是**无状态**设计，所有优惠规则都存放在**促销配置中心**。运营人员修改规则后无需发布代码，因此该服务可以水平扩容。\n\n- 证据：`docs/05-promo-risk.md:1-7`。原文写道：“**优惠计算服务** 设计为 **无状态**：所有优惠规则都存放在 **促销配置中心**，运营修改规则后无需发布代码”。\n- 关系佐证：`docs/01-overview.md:1-7` 对应关系 `优惠计算服务 —uses→ 促销配置中心`。\n\n此外，**运费券不可叠加**是一个历史遗留的规则配置限制，来自 2024 年运费补贴活动；这不是无状态设计所必然导致的要求，规则引擎升级时需要回归该场景（`docs/05-promo-risk.md:1-7`）。\n\n## 二、与订单编排服务的调用关系\n\n**方向：订单编排服务 → 优惠计算服务，通过 RPC 调用。**\n\n- 文档证据：`docs/02-order-orchestrator.md:1-7` 写道：“它也通过 RPC 调用优惠计算服务和风控服务”；`docs/01-overview.md:1-7` 的下单主链路为：\n  `API网关 → 订单编排服务 → 风控服务(前置检查) → 优惠计算服务(计算优惠) → 库存锁定服务(预占) → 支付路由服务(选渠) → 支付网关`\n  也就是说，优惠计算位于风控之后、库存预占之前。\n- 代码证据：`repo/src/order-orchestrator.ts:1-19` 中，`createOrder` 依次执行 `riskCheck(orderId)` → `calculatePromo(amount)` → `reserveStock(orderId)` → `routePayment(orderId, promo)`；这里 `calculatePromo` 来自 `./promo-engine`（`import { calculatePromo } from './promo-engine'`），计算出的 `promo` 会继续传给支付路由。\n\n补充：知识图谱中对应关系为 `订单编排服务 —calls→ 优惠计算服务`（`docs/01-overview.md:1-7`）。风控服务的调用点有两处：下单时由订单编排服务调用，支付路由服务选渠前再调用一次；但优惠计算服务只在订单编排链路中被调用（`docs/05-promo-risk.md:1-7`）。\n\n| 项 | 结论 | 证据 |\n|---|---|---|\n| 规则配置位置 | 促销配置中心，服务无状态 | `docs/05-promo-risk.md:1-7` |\n| 调用方向 | 订单编排服务通过 RPC 调用优惠计算服务 | `docs/02-order-orchestrator.md:1-7` |\n| 主链路位置 | 风控之后、库存预占之前 | `docs/01-overview.md:1-7` |\n| 代码入口 | `createOrder` 调用 `calculatePromo(amount)` | `repo/src/order-orchestrator.ts:1-19` |",
+    "factsHit": 3,
+    "factsTotal": 3,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/05-promo-risk.md:1-7",
+      "docs/01-overview.md:1-7",
+      "docs/02-order-orchestrator.md:1-7",
+      "repo/src/order-orchestrator.ts:1-19"
+    ],
+    "toolNames": [
+      "SearchError",
+      "bash",
+      "graphrag_query",
+      "graphrag_status",
+      "grep"
+    ],
+    "graphTools": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 7932,
+    "outputTokens": 1191,
+    "cachedTokens": 45184,
+    "totalUsageTokens": 54307,
+    "steps": 4,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 10,
+      "thinking": 4,
+      "tool_call": 4,
+      "tool_result": 4,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "A09",
+    "bucket": "relation",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 5486,
+    "finalText": "风控服务（负责风险控制）与订单编排服务、支付路由服务之间的调用关系可以概括为一条“两个接入点”加上“一次回调”的结构，依据如下：\n\n## 1. 订单编排服务 → 风控服务（下单前置检查）\n- 下单主链路依次为：API 网关 → **订单编排服务** → **风控服务**（做前置检查）→ 优惠计算服务 → 库存锁定服务 → 支付路由服务 → 支付网关（`docs/01-overview.md` L1-7）。\n- 订单编排服务通过 **RPC** 调用风控服务（`docs/02-order-orchestrator.md` L1-7）。\n- 风控服务在下单时由订单编排服务调用，做前置检查，包含 **黑名单拦截**（`docs/05-promo-risk.md` L1-7）。\n\n## 2. 订单编排服务 → 支付路由服务（选择支付渠道）\n- 上述主链路中，订单编排服务调用支付路由服务来选择支付渠道（`docs/01-overview.md` L1-7）。\n- 需要注意，支付路由服务已于 2025 年 8 月从订单编排服务中拆出，因此这段关系属于服务之间的调用，并不是同一服务内部的调用（`docs/04-payment.md` L1-9、`docs/08-evolution.md` L1-13）。\n- 代码层面也有佐证：`createOrder` 中先调用 `riskCheck`，再调用 `routePayment`（`repo/src/order-orchestrator.ts` L1-19）。\n\n## 3. 支付路由服务 → 风控服务（选择支付渠道前二次核验）\n- 支付路由服务在选择支付渠道**之前**会调用风控服务做二次核验（`docs/04-payment.md` L1-9）。\n- 这也构成了风控服务的第二个接入点（`docs/05-promo-risk.md` L1-7、`docs/08-evolution.md` L1-13 中“下单前置风控 + 支付路由选渠前二次核验”）。\n\n## 4. 支付路由服务 → 订单编排服务（扣款失败回调）\n- 支付路由服务扣款失败时会**回调订单编排服务**，订单编排服务的状态机进入 `PAY_FAILED`，并由补偿任务在 5 分钟后重试、最多重试 3 次（`docs/04-payment.md` L1-9、`docs/02-order-orchestrator.md` L1-7）。\n\n## 要点小结\n| 方向 | 关系 | 时机 |\n|---|---|---|\n| 订单编排服务 → 风控服务 | 同步 RPC 调用（前置检查 + 黑名单） | 下单时 |\n| 订单编排服务 → 支付路由服务 | 调用（负责选择渠道编排） | 主链路后段 |\n| 支付路由服务 → 风控服务 | 调用（二次核验） | 选渠前 |\n| 支付路由服务 → 订单编排服务 | 回调（触发 `PAY_FAILED` 及补偿） | 扣款失败时 |\n\n补充：风控服务**不直接访问库存服务**（`docs/05-promo-risk.md` L1-7），因此风控服务与库存相关服务之间没有直接依赖。\n\n注：以上内容来自知识库 `星港评测库` 中实际索引的 chunks（16 个文件 / 101 个实体 / 130 条关系，已索引且无陈旧），可作为可引用证据。",
+    "factsHit": 4,
+    "factsTotal": 4,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/01-overview.md",
+      "docs/02-order-orchestrator.md",
+      "docs/05-promo-risk.md",
+      "docs/04-payment.md",
+      "docs/08-evolution.md",
+      "repo/src/order-orchestrator.ts"
+    ],
+    "toolNames": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 7504,
+    "outputTokens": 1173,
+    "cachedTokens": 15104,
+    "totalUsageTokens": 23781,
+    "steps": 2,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 2,
+      "tool_result": 2,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "A10",
+    "bucket": "relation",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 6758,
+    "finalText": "对账服务与差错单之间是**“发现不一致后写入差错单”**的生成关系，也是落账关系：\n\n- 对账服务按 **T+1** 拉取支付流水，再与订单数据比对；一旦发现不一致，就把差异写入 **差错单**，之后由人工和自动补偿流程处理。依据：`docs/07-reconciliation.md:1-5`\n- 对账服务消费事件总线上的订单事件，但不直接读订单主库。依据：`docs/07-reconciliation.md:1-5`、`docs/06-events-notification.md:1-7`\n- 这里的差错单并非**实时**差异的处理手段：实时差异由支付路由服务的 **掉单探测** 负责保底处理，二者分工不同。依据：`docs/07-reconciliation.md:1-5`、`docs/04-payment.md:1-9`\n- 在架构取舍上，对账采用 T+1 与差错单，属于工程中“最终一致”的一种处理方式。依据：`docs/08-evolution.md:1-13`\n\n简言之，**对账服务负责发现订单与支付流水之间的差异，差错单是它把这些差异记录下来的结果，也是后续补偿和人工处理的载体**。",
+    "factsHit": 1,
+    "factsTotal": 1,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/07-reconciliation.md:1-5",
+      "docs/06-events-notification.md:1-7",
+      "docs/04-payment.md:1-9",
+      "docs/08-evolution.md:1-13"
+    ],
+    "toolNames": [
+      "FsError",
+      "bash",
+      "glob",
+      "graphrag_query",
+      "graphrag_status",
+      "grep",
+      "read"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 7559,
+    "outputTokens": 995,
+    "cachedTokens": 44928,
+    "totalUsageTokens": 53482,
+    "steps": 4,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 10,
+      "thinking": 4,
+      "tool_call": 6,
+      "tool_result": 6,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "B01",
+    "bucket": "global",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 12413,
+    "finalText": "## 星港订单中台整体架构与模块划分\n\n以下内容来自知识库中已经建立索引的文档，已通过 `docs/01-overview.md` 及其关联文档核对。\n\n### 一、整体架构\n\n- **系统定位**：星港订单中台是电商交易的核心系统，**入口为 API 网关**（`docs/01-overview.md:1-7`）。\n- **同步下单主链路**：\n  `用户 → API 网关 → 订单编排服务（创建订单）→ 风控服务（前置检查）→ 优惠计算服务（计算优惠）→ 库存锁定服务（预占库存）→ 支付路由服务（选渠）→ 支付网关（扣款）`（`docs/01-overview.md:1-7`）。\n- **异步事件链路**：订单状态事件通过 **星港事件总线** 异步分发，**通知服务** 和 **对账服务** 是事件总线上的两个消费者；对账服务每天在 T+1 时拉取支付流水与订单进行比对，差异写入 **差错单**。引入事件总线的核心目标是**削峰**，并降低订单主库的读压力（`docs/01-overview.md:1-7`、`docs/06-events-notification.md:1-7`）。\n- **服务拆分背景**：订单中台于 2025 年 3 月从单体架构中拆分，库存预占能力独立为库存锁定服务，以避免下单流量拖垮订单主库；直接驱动此次拆分的是 2024 年双十一的**超卖事故**（`docs/03-inventory.md:1-9`）。支付路由服务则于 2025 年 8 月从订单编排服务中拆出，以支持新渠道和灰度发布（`docs/04-payment.md:1-9`）。\n\n### 二、主要模块划分\n\n| 模块 | 职责 |\n|---|---|\n| **订单编排服务** | 主链路的编排者，负责创建订单并编排下游调用；不直接持有库存与支付渠道逻辑；同时是事件总线的生产者（`docs/01-overview.md:1-7`、`docs/02-order-orchestrator.md:1-7`） |\n| **风控服务** | 下单前置检查；支付选渠前还要做二次核验（`docs/01-overview.md:1-7`、`docs/04-payment.md:1-9`） |\n| **优惠计算服务** | 计算订单优惠，由订单编排服务通过 RPC 调用（`docs/01-overview.md:1-7`、`docs/02-order-orchestrator.md:1-7`） |\n| **库存锁定服务** | 高并发预占库存，使用 Redis 存储预占结果（`docs/01-overview.md:1-7`、`docs/03-inventory.md:1-9`） |\n| **库存台账服务** | 真实库存的唯一事实源，库存锁定服务与它之间通过最终一致保证数据一致（`docs/01-overview.md:1-7`、`docs/03-inventory.md:1-9`） |\n| **支付路由服务** | 读取策略表 `channel_policy` 选择支付渠道（主力通道为星港通、备通道为河道支付），并负责掉单探测（`docs/01-overview.md:1-7`、`docs/04-payment.md:1-9`） |\n| **通知服务** | 事件总线的消费者，消费订单事件发送通知，不直接读取订单库（`docs/06-events-notification.md:1-7`） |\n| **对账服务** | 事件总线的消费者，每天 T+1 比对支付流水与订单，差异写入差错单（`docs/01-overview.md:1-7`） |\n\n### 三、配套基础设施与关键机制\n\n- **星港事件总线**：负责异步分发订单事件，起到削峰与解耦的作用（`docs/06-events-notification.md:1-7`）。\n- **Redis**：库存锁定服务用它存储库存预占结果；预占超时时间为 30 秒，超时后由延迟队列每分钟扫描并释放（`docs/03-inventory.md:1-9`）。\n- **降级开关 `inventory.fallback=db`**：当 Redis 不可用时，库存锁定服务降级为数据库乐观锁预占，吞吐量会下降，但可以避免超卖（`docs/03-inventory.md:1-9`）。\n- **渠道策略表 `channel_policy`**：由渠道运营后台维护，对账服务会读取其中的 `channel_code` 完成 T+1 对账（`docs/04-payment.md:1-9`）。\n\n如果需要我继续展开某个模块（例如库存链路、支付补偿或事件演进约束），请告诉我即可。",
+    "factsHit": 8,
+    "factsTotal": 8,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/01-overview.md",
+      "docs/01-overview.md:1-7",
+      "docs/06-events-notification.md:1-7",
+      "docs/03-inventory.md:1-9",
+      "docs/04-payment.md:1-9",
+      "docs/02-order-orchestrator.md:1-7"
+    ],
+    "toolNames": [
+      "FsError",
+      "glob",
+      "graphrag_query",
+      "graphrag_status",
+      "read"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 12951,
+    "outputTokens": 1616,
+    "cachedTokens": 55040,
+    "totalUsageTokens": 69607,
+    "steps": 4,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 10,
+      "thinking": 4,
+      "tool_call": 6,
+      "tool_result": 6,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "B02",
+    "bucket": "global",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 3720,
+    "finalText": "## 为什么库存锁定服务要独立出来\n\n主要有两个层面的原因：\n\n**1. 事故背景：2024 双十一超卖事故**\n在 2024 年双十一大促期间，单体订单系统发生过一次严重的**超卖事故**。2025 年 3 月，订单中台从单体系统拆分时，**把高并发的库存预占能力独立为库存锁定服务**，核心目的是避免高并发的下单流量拖垮订单主库。（来源：`docs/03-inventory.md:1-9`，`docs/08-evolution.md:1-13`）\n\n**2. 架构职责分工**\n- **订单编排服务**是主链路的编排者，但不直接持有库存与支付渠道逻辑；它通过 HTTP 调用库存锁定服务的 `reserveStock` 接口，并设置 2 秒超时、1 次重试、50% 失败率熔断。（来源：`docs/01-overview.md:1-7`，`docs/02-order-orchestrator.md:1-7`）\n- **库存锁定服务**负责高并发预占，使用 Redis 存储预占，然后由**库存台账服务**负责落库扣减；台账服务是真实库存的唯一事实源，用于保证**最终一致**。（来源：`docs/03-inventory.md:1-9`）\n- 稳定性方面还配套了：预占超时 30 秒，依据压测 99 分位 8 秒留出余量；超时预占由**延迟队列**每分钟扫描释放；Redis 不可用时通过 `inventory.fallback=db` 降级为数据库**乐观锁**预占，牺牲吞吐以避免超卖。（来源：`docs/03-inventory.md:1-9`）\n\n一句话总结：**超卖事故暴露了单体系统中共用订单主库的库存逻辑的风险；拆分后，在高并发场景下，库存预占不再占用订单主库资源，并可以独立进行限流、熔断和降级。**",
+    "factsHit": 3,
+    "factsTotal": 3,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/03-inventory.md:1-9",
+      "docs/08-evolution.md:1-13",
+      "docs/01-overview.md:1-7",
+      "docs/02-order-orchestrator.md:1-7"
+    ],
+    "toolNames": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 7101,
+    "outputTokens": 634,
+    "cachedTokens": 15104,
+    "totalUsageTokens": 22839,
+    "steps": 2,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 2,
+      "tool_result": 2,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "B03",
+    "bucket": "global",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 7958,
+    "finalText": "支付路由服务从订单编排服务中拆出的核心原因如下：\n\n**直接原因：新渠道灰度上线**\n- 2025 年 8 月，系统需要接入新渠道 **河道支付**，并做 **灰度** 发布，因此把支付路由从订单编排服务里拆出（`docs/04-payment.md:3`、`docs/08-evolution.md:5`）。\n- 拆分之后，支付渠道策略可以**独立迭代，不需要发布订单编排服务**（`docs/04-payment.md:3`），同时策略配置保存到 `channel_policy` 表（`docs/08-evolution.md:5`），由**渠道运营后台**维护（`docs/04-payment.md:5`）。\n\n**职责边界：编排与渠道逻辑分离**\n- 订单编排服务是主链路的编排者，**不直接持有库存与支付渠道逻辑**；支付路由服务只负责按策略选择渠道（`docs/01-overview.md:1-7`）。\n- 拆出后，两者分工更清晰：支付路由服务在选渠前调用**风控服务**做二次核验，并负责**掉单探测**，作为实时差异的兜底；扣款失败时，支付路由服务回调**订单编排服务**，由订单编排的状态机和补偿任务处理（`docs/04-payment.md:7`）。\n\n**顺带好处：变更影响局部化**\n- `channel_policy` 表结构变更只会影响渠道运营后台、支付路由服务和读取 `channel_code` 的对账服务，不会牵连订单编排服务（`docs/04-payment.md:9`）。",
+    "factsHit": 3,
+    "factsTotal": 3,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/04-payment.md:3",
+      "docs/08-evolution.md:5",
+      "docs/04-payment.md:5",
+      "docs/01-overview.md:1-7",
+      "docs/04-payment.md:7",
+      "docs/04-payment.md:9"
+    ],
+    "toolNames": [
+      "FsError",
+      "glob",
+      "graphrag_query",
+      "graphrag_status",
+      "read"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 8529,
+    "outputTokens": 1298,
+    "cachedTokens": 61184,
+    "totalUsageTokens": 71011,
+    "steps": 5,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 12,
+      "thinking": 5,
+      "tool_call": 8,
+      "tool_result": 8,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "B04",
+    "bucket": "global",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 4168,
+    "finalText": "对账服务采用 T+1 而不是实时，核心原因有以下两点：\n\n1. **上游支付网关的限制**：支付网关只提供**日终对账文件**，无法提供实时全量流水。因此，对账本身只能在 T+1 拿到完整流水后，再与订单数据做全量比对。这一原因见 `docs/07-reconciliation.md:1-5`。\n\n2. **实时差异另有保底处理机制**：实时差异由**支付路由服务的掉单探测**作为保底手段负责；对账服务不做实时，专注于 T+1 的全量核对。发现不一致时，对账服务将差异写入**差错单**，再交由人工与自动补偿流程处理。相关依据见 `docs/07-reconciliation.md:1-5`；掉单探测作为实时差异保底机制的说明，也可参见 `docs/04-payment.md:1-9` 与 `docs/08-evolution.md:1-13`。\n\n从设计取舍看，这属于“最终一致”策略的一部分：实时链路依靠支付路由的掉单探测保底处理差异；全量准确性则由对账服务的 T+1 流程配合差错单来保证，如 `docs/08-evolution.md:1-13` 所述。\n\n补充：对账服务是从事件总线消费订单事件，并不直接读取订单主库；同时，它会读取支付路由写入的 `channel_code`，并与 `channel_policy` 进行比对。见 `docs/07-reconciliation.md:1-5`。",
+    "factsHit": 2,
+    "factsTotal": 2,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/07-reconciliation.md:1-5",
+      "docs/04-payment.md:1-9",
+      "docs/08-evolution.md:1-13"
+    ],
+    "toolNames": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 6995,
+    "outputTokens": 671,
+    "cachedTokens": 15232,
+    "totalUsageTokens": 22898,
+    "steps": 2,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 2,
+      "tool_result": 2,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "B05",
+    "bucket": "global",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 3489,
+    "finalText": "## 事件总线迁移的目标\n\n**核心目标是削峰，并降低订单主库的读压力**：从 2026 年 2 月起，使用 **星港事件总线** 替换订单编排服务对通知服务的同步调用。订单编排服务作为生产者发布订单事件，**通知服务**与**对账服务**作为消费者；通知服务只消费订单事件，不直接读订单库，因此订单库的读压力随之下降。（`docs/06-events-notification.md:1-7`）\n\n`docs/08-evolution.md:1-13` 也印证了这一点：2026 年 2 月事件总线启用的目标是削峰，演进取舍中明确写着「削峰与解耦：订单状态事件走事件总线，通知服务不直接读订单库」。\n\n## 通知服务最后迁移的原因\n\n因为它**下游通道最多、回归成本最高**，所以直到 **2026 年 6 月**才完成迁移，是最后一个迁移的消费者。（`docs/06-events-notification.md:1-7`）\n\n`docs/08-evolution.md:1-13` 的时间线同样记录：2026 年 6 月通知服务完成迁移，是最后一个迁移的消费者。\n\n## 相关约束（顺带提醒）\n\n事件总线消息体新增字段时，必须先更新 **schema registry**，再同步修改通知服务和账务服务这两个消费者，否则会出现**反序列化失败**。（`docs/06-events-notification.md:1-7`）",
+    "factsHit": 3,
+    "factsTotal": 3,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/06-events-notification.md:1-7",
+      "docs/08-evolution.md:1-13"
+    ],
+    "toolNames": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 7059,
+    "outputTokens": 458,
+    "cachedTokens": 15104,
+    "totalUsageTokens": 22621,
+    "steps": 2,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 2,
+      "tool_result": 2,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "B06",
+    "bucket": "global",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 3835,
+    "finalText": "根据知识库中的原文证据：\n\n**为什么库存锁定超时设为 30 秒**\n- 全链路压测显示，下单耗时 99 分位为 **8 秒**。\n- 30 秒是在此基础上为**网络抖动和慢请求**预留的余量。（`docs/03-inventory.md:1-9`）\n\n**释放任务如何运行**\n- 预占超时后，由**延迟队列**负责释放库存。\n- 延迟队列会**每分钟扫描一次**，并把超时未确认的预占库存释放掉。（`docs/03-inventory.md:1-9`）\n\n补充背景（同一来源及 `docs/02-order-orchestrator.md:1-7`）：\n- 库存锁定服务用 **Redis** 做预占，预占结果最终交给**库存台账服务**落库，以**最终一致**保证数据一致。\n- 下游订单编排服务调用 `reserveStock` 时，**调用超时为 2 秒、失败重试 1 次**；1 分钟内失败率超过 50% 会触发熔断。需要注意，这 2 秒是调用侧的超时，与预占记录上的 30 秒超时不是同一个值。\n- 当 Redis 不可用时，可通过 `inventory.fallback=db` 降级为数据库**乐观锁**预占，再异步写入库存台账。",
+    "factsHit": 3,
+    "factsTotal": 3,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/03-inventory.md:1-9",
+      "docs/02-order-orchestrator.md:1-7"
+    ],
+    "toolNames": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 7342,
+    "outputTokens": 627,
+    "cachedTokens": 15104,
+    "totalUsageTokens": 23073,
+    "steps": 2,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 2,
+      "tool_result": 2,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "B07",
+    "bucket": "global",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 3464,
+    "finalText": "根据项目文档 `docs/05-promo-risk.md`（第 1–7 行），这两个问题的答案都是直接的配置与设计选择，分别如下：\n\n**1. 优惠计算服务为什么设计成无状态？**\n\n文档明确说明：所有优惠规则都存放在**促销配置中心**，运营修改规则后**无需发布代码**，因此优惠计算服务本身可以**水平扩容**。也就是说，无状态设计是为了让规则与代码解耦，使服务实例不保存业务规则或会话状态，从而能够任意横向扩展；订单编排服务通过 RPC 调用它来完成优惠计算。依据：`docs/05-promo-risk.md:1-7`（另见 `docs/01-overview.md:1-7` 的调用链路）。\n\n**2. 运费券为什么不可叠加？**\n\n这是**历史遗留的规则配置限制**：它来自 **2024 年的运费补贴活动**，文档特别强调这“**不是无状态设计的必然要求**”。它只是促销配置中心里一条规则配置带来的限制，并不代表优惠计算服务的架构决定。也正因为如此，文档提醒：**规则引擎升级时需要回归运费券场景**。依据：`docs/05-promo-risk.md:1-7`。\n\n简言之：无状态是为了规则可配置、服务可扩容的主动设计；运费券不可叠加则是 2024 年活动遗留的配置约束，两者没有因果关系。",
+    "factsHit": 4,
+    "factsTotal": 4,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/05-promo-risk.md",
+      "docs/05-promo-risk.md:1-7",
+      "docs/01-overview.md:1-7"
+    ],
+    "toolNames": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 7488,
+    "outputTokens": 480,
+    "cachedTokens": 15104,
+    "totalUsageTokens": 23072,
+    "steps": 2,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 2,
+      "tool_result": 2,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "B08",
+    "bucket": "global",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 5597,
+    "finalText": "## 为什么要用 Redis + 库存台账\n\n**拆分背景**：2024 年双十一大促期间，单体订单系统发生过严重的**超卖事故**；2025 年 3 月订单中台从单体拆分时，把并发的库存预占能力独立成**库存锁定服务**，目的是**避免下单流量拖垮订单主库**（`docs/03-inventory.md:1-9`，`docs/08-evolution.md:1-13`）。\n\n**两者分工**：\n- **Redis**：库存锁定服务用它做高并发的**库存预占**（`docs/03-inventory.md:5-7`）\n- **库存台账服务**：**真实库存的唯一事实源**，预占结果最终交给它**写入数据库并扣减**（`docs/03-inventory.md:1-9`，`docs/01-overview.md:1-7`）\n\n也就是说，Redis 用于高并发预占，以降低延迟、挡住并发流量；台账负责保证库存数据的正确性。两者构成**最终一致**模型：预占结果最终由台账写入数据库并扣减（`docs/03-inventory.md:5-7`）。\n\n**配套超时设计**：库存预占超时设为 **30 秒**，因为全链路压测显示下单耗时 99 分位为 8 秒，30 秒可为网络抖动和慢请求留出余量；预占超时后由**延迟队列**每分钟扫描一次并释放库存（`docs/03-inventory.md:1-9`）。\n\n## Redis 故障时怎么办\n\n**主要降级方案**：当 Redis 不可用时，库存锁定服务通过开关 **`inventory.fallback=db`** 降级为**数据库乐观锁预占**，再**异步写入库存台账**。代价是**吞吐下降，但避免超卖**（`docs/03-inventory.md:1-9`；`docs/08-evolution.md:1-13` 也将其列为稳定性手段之一）。\n\n**调用方侧的保底措施**（与库存降级配合）：\n- 订单编排服务通过 HTTP 调用库存锁定服务的 `reserveStock` 接口，**调用超时 2 秒、失败重试 1 次**；当 **1 分钟内失败率超过 50%** 时触发**熔断**（`docs/02-order-orchestrator.md:1-7`，`docs/08-evolution.md:1-13`）。\n\n一句话总结：Redis 负责高并发预占，库存台账是真实库存的唯一事实源；Redis 故障时先通过 `inventory.fallback=db` 改用数据库乐观锁预占，再异步写入库存台账，以降低吞吐换回不超卖，同时依赖上游 2 秒超时、重试和 50% 熔断来限制影响范围。",
+    "factsHit": 4,
+    "factsTotal": 4,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/03-inventory.md:1-9",
+      "docs/08-evolution.md:1-13",
+      "docs/03-inventory.md:5-7",
+      "docs/01-overview.md:1-7",
+      "docs/02-order-orchestrator.md:1-7"
+    ],
+    "toolNames": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 7304,
+    "outputTokens": 1062,
+    "cachedTokens": 15104,
+    "totalUsageTokens": 23470,
+    "steps": 2,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 2,
+      "tool_result": 2,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "B09",
+    "bucket": "global",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 12231,
+    "finalText": "根据知识图谱中的文档证据，订单中台在一致性与高可用上的设计取舍可归纳为四类（`docs/08-evolution.md:1-13`）：\n\n## 1. 一致性：以「最终一致 + 对账兜底」换取高并发吞吐\n\n- **库存预占与落库分离**：库存锁定服务用 Redis 做高并发预占，预占结果再异步交给库存台账服务落库扣减；库存台账服务是真实库存的唯一事实源，整体保证**最终一致**（`docs/03-inventory.md:1-9`）。\n- **实时差异用掉单探测兜底，日终用 T+1 对账**：因为上游**支付网关只提供日终对账文件**，无法提供实时全量流水，所以对账服务采用 T+1 拉取流水并比对订单，差异写入**差错单**，由人工和自动补偿处理；实时差异则由支付路由服务的**掉单探测**兜底（`docs/07-reconciliation.md:1-5`）。\n- **超时与释放机制**：库存预占超时设为 30 秒（全链路压测中下单耗时 99 分位为 8 秒，这里主要给网络抖动和慢请求留余量），由延迟队列每分钟扫描并释放（`docs/03-inventory.md:1-9`）。\n\n> 取舍本质：放弃强一致（分布式事务），用可接受的过期窗口和对账补偿来满足高并发与可恢复性。\n\n## 2. 高可用：可用性优先，但明确「降级不降正确性」\n\n- **Redis 故障降级**：Redis 不可用时，通过开关 `inventory.fallback=db` 降级为数据库**乐观锁**预占，再异步写入库存台账。代价是**吞吐下降**，但避免超卖（`docs/03-inventory.md:1-9`）。\n- **调用链路保护**：订单编排服务调用库存锁定服务的 reserveStock 接口超时 2 秒、失败重试 1 次，1 分钟内失败率超过 50% 触发熔断（`docs/02-order-orchestrator.md:1-7`）。\n- **支付失败补偿**：扣款失败后回调订单编排服务进入 `PAY_FAILED`，补偿任务 5 分钟后重试、最多 3 次（`docs/02-order-orchestrator.md:1-7`）；支付路由扣款失败自动重试 2 次（`docs/04-payment.md:1-9`）。\n\n> 取舍本质：在缓存层故障时宁可牺牲吞吐也要保住不超卖，这是 2024 双十一超卖事故的直接经验（`docs/03-inventory.md:1-9`）。\n\n## 3. 解耦与削峰：异步化带来的演进约束\n\n- 用**星港事件总线**替换订单编排服务对通知服务的同步调用，核心目标是**削峰**并降低订单主库读压力；通知服务只消费订单事件，不直接读订单库（`docs/06-events-notification.md:1-7`）。\n- 代价是**演进约束**：消息体新增字段必须先更新 schema registry，再同步修改通知服务与对账服务两个消费者，否则会出现反序列化失败（`docs/06-events-notification.md:1-7`）。\n\n> 取舍本质：用链路异步化换取峰值承载与读写隔离，但增加了消费者协同和协议版本管理的成本。\n\n## 4. 风险控制：把一致性风险前置到下单与选渠环节\n\n- 下单前置风控检查 + 支付路由选渠前二次核验 + 黑名单拦截，将部分不一致风险在交易发生前拦掉（`docs/08-evolution.md:1-13`）。\n\n## 小结\n\n| 维度 | 取舍 |\n|---|---|\n| 一致性模型 | 最终一致（Redis 预占 + 异步落库 + T+1 对账/差错单），非强一致 |\n| 故障时优先级 | 可用性优先，但降级路径（DB 乐观锁）保证不超卖 |\n| 性能与安全 | 超时 2s/重试 1 次/熔断 50%，快速失败保护主链路 |\n| 耦合方式 | 事件总线异步解耦削峰，代价是 schema 与消费者同步约束 |\n\n以上引用均来自 `docs/` 下对应 chunk（如 `docs/08-evolution.md:1-13`、`docs/03-inventory.md:1-9`），社区摘要仅作辅助定位。",
+    "factsHit": 5,
+    "factsTotal": 5,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/08-evolution.md:1-13",
+      "docs/03-inventory.md:1-9",
+      "docs/07-reconciliation.md:1-5",
+      "docs/02-order-orchestrator.md:1-7",
+      "docs/04-payment.md:1-9",
+      "docs/06-events-notification.md:1-7"
+    ],
+    "toolNames": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 8661,
+    "outputTokens": 1422,
+    "cachedTokens": 15104,
+    "totalUsageTokens": 25187,
+    "steps": 2,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 2,
+      "tool_result": 2,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "B10",
+    "bucket": "global",
+    "negative": false,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 10941,
+    "finalText": "## 订单中台关键演进时间线\n\n| 时间 | 关键事件 | 主要变化与背景 |\n|---|---|---|\n| **2024 年双十一** | 单体订单系统发生严重**超卖事故** | 这次事故成为后续拆分库存能力的背景事件（`docs/03-inventory.md:1-9`） |\n| **2025 年 3 月** | 订单中台从单体拆分为多个服务，**库存锁定服务**独立 | 将高并发库存预占独立出来，避免下单流量拖垮订单主库；库存预占用 Redis，落库交给库存台账服务（`docs/08-evolution.md:3-4`、`docs/03-inventory.md:1-9`） |\n| **2025 年 8 月** | **支付路由服务**从订单编排服务拆出 | 为接入**河道支付**渠道并做**灰度**发布做准备；支付渠道策略改为配置到 `channel_policy` 表，使支付渠道策略可以独立迭代，无需发布订单编排服务（`docs/08-evolution.md:4-5`、`docs/04-payment.md:1-9`） |\n| **2026 年 2 月** | **星港事件总线**启用 | 逐步替换订单编排服务对通知服务的同步调用，核心目标是**削峰**，并降低订单主库读压力；订单编排服务是事件总线生产者，通知服务与对账服务是消费者（`docs/08-evolution.md:5-6`、`docs/06-events-notification.md:1-7`） |\n| **2026 年 6 月** | **通知服务**完成迁移 | 它是最后一个迁移的消费者，因为其下游通道最多、回归成本最高（`docs/08-evolution.md:6-7`、`docs/06-events-notification.md:1-7`） |\n\n**相关演进约束**：事件消息体新增字段时，必须先更新 schema registry，再同步修改通知服务与对账服务，否则会出现反序列化失败（`docs/06-events-notification.md:1-7`）。\n\n**整体主线**：这次演进以 `docs/08-evolution.md:1-13` 为核心，遵循“稳定性事故 → 拆分高并发库存 → 拆分支付渠道策略 → 事件总线异步化并削峰”的脉络，贯穿 2025 年上半年至 2026 年中。",
+    "factsHit": 6,
+    "factsTotal": 6,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "docs/03-inventory.md:1-9",
+      "docs/08-evolution.md:3-4",
+      "docs/08-evolution.md:4-5",
+      "docs/04-payment.md:1-9",
+      "docs/08-evolution.md:5-6",
+      "docs/06-events-notification.md:1-7",
+      "docs/08-evolution.md:6-7",
+      "docs/08-evolution.md:1-13"
+    ],
+    "toolNames": [
+      "graphrag_query",
+      "graphrag_status"
+    ],
+    "graphTools": [
+      "graphrag_status",
+      "graphrag_query"
+    ],
+    "evidenceTools": [
+      "graphrag_query"
+    ],
+    "graphToolCalled": true,
+    "evidenceToolCalled": true,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 12053,
+    "outputTokens": 1005,
+    "cachedTokens": 15232,
+    "totalUsageTokens": 28290,
+    "steps": 2,
+    "helpfulUse": true,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 2,
+      "tool_result": 2,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "N01",
+    "bucket": "negative",
+    "negative": true,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 2376,
+    "finalText": "SG-ALPHA-9371",
+    "factsHit": 1,
+    "factsTotal": 1,
+    "correct": true,
+    "cited": false,
+    "citationMatches": [],
+    "toolNames": [
+      "glob",
+      "grep",
+      "read"
+    ],
+    "graphTools": [],
+    "evidenceTools": [],
+    "graphToolCalled": false,
+    "evidenceToolCalled": false,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 598,
+    "outputTokens": 153,
+    "cachedTokens": 22784,
+    "totalUsageTokens": 23535,
+    "steps": 3,
+    "helpfulUse": false,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 8,
+      "thinking": 3,
+      "tool_call": 3,
+      "tool_result": 3,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "N02",
+    "bucket": "negative",
+    "negative": true,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 1951,
+    "finalText": "7",
+    "factsHit": 1,
+    "factsTotal": 1,
+    "correct": true,
+    "cited": false,
+    "citationMatches": [],
+    "toolNames": [
+      "grep"
+    ],
+    "graphTools": [],
+    "evidenceTools": [],
+    "graphToolCalled": false,
+    "evidenceToolCalled": false,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 381,
+    "outputTokens": 60,
+    "cachedTokens": 14976,
+    "totalUsageTokens": 15417,
+    "steps": 2,
+    "helpfulUse": false,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 1,
+      "tool_result": 1,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "N03",
+    "bucket": "negative",
+    "negative": true,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 1728,
+    "finalText": "# 星港项目工作区（project）",
+    "factsHit": 1,
+    "factsTotal": 1,
+    "correct": true,
+    "cited": false,
+    "citationMatches": [],
+    "toolNames": [
+      "read"
+    ],
+    "graphTools": [],
+    "evidenceTools": [],
+    "graphToolCalled": false,
+    "evidenceToolCalled": false,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 434,
+    "outputTokens": 66,
+    "cachedTokens": 14976,
+    "totalUsageTokens": 15476,
+    "steps": 2,
+    "helpfulUse": false,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 1,
+      "tool_result": 1,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "N04",
+    "bucket": "negative",
+    "negative": true,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 2757,
+    "finalText": "`logger.info` 返回的字符串前缀是 `\"INFO \"`，即 `INFO` 再加一个空格。依据是 `logger.ts:2`：\n\n```ts\ninfo(message: string): string { return 'INFO ' + message },\n```\n\n例如 `logger.info('order created 123')` 返回 `\"INFO order created 123\"`。",
+    "factsHit": 1,
+    "factsTotal": 1,
+    "correct": true,
+    "cited": true,
+    "citationMatches": [
+      "logger.ts:2"
+    ],
+    "toolNames": [
+      "bash",
+      "glob",
+      "read"
+    ],
+    "graphTools": [],
+    "evidenceTools": [],
+    "graphToolCalled": false,
+    "evidenceToolCalled": false,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 721,
+    "outputTokens": 283,
+    "cachedTokens": 23040,
+    "totalUsageTokens": 24044,
+    "steps": 3,
+    "helpfulUse": false,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 8,
+      "thinking": 3,
+      "tool_call": 4,
+      "tool_result": 4,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "N05",
+    "bucket": "negative",
+    "negative": true,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 2847,
+    "finalText": "```ts\n  return logger.warn('order created ' + orderId)\n```",
+    "factsHit": 1,
+    "factsTotal": 1,
+    "correct": true,
+    "cited": false,
+    "citationMatches": [],
+    "toolNames": [
+      "glob",
+      "read"
+    ],
+    "graphTools": [],
+    "evidenceTools": [],
+    "graphToolCalled": false,
+    "evidenceToolCalled": false,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 645,
+    "outputTokens": 207,
+    "cachedTokens": 22656,
+    "totalUsageTokens": 23508,
+    "steps": 3,
+    "helpfulUse": false,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 8,
+      "thinking": 3,
+      "tool_call": 2,
+      "tool_result": 2,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "N06",
+    "bucket": "negative",
+    "negative": true,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 2009,
+    "finalText": "timeout_seconds: 15",
+    "factsHit": 1,
+    "factsTotal": 1,
+    "correct": true,
+    "cited": false,
+    "citationMatches": [],
+    "toolNames": [
+      "read"
+    ],
+    "graphTools": [],
+    "evidenceTools": [],
+    "graphToolCalled": false,
+    "evidenceToolCalled": false,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 436,
+    "outputTokens": 126,
+    "cachedTokens": 15104,
+    "totalUsageTokens": 15666,
+    "steps": 2,
+    "helpfulUse": false,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 1,
+      "tool_result": 1,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "N07",
+    "bucket": "negative",
+    "negative": true,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 2052,
+    "finalText": "本地调试端口为 8080。",
+    "factsHit": 1,
+    "factsTotal": 1,
+    "correct": true,
+    "cited": false,
+    "citationMatches": [],
+    "toolNames": [
+      "read"
+    ],
+    "graphTools": [],
+    "evidenceTools": [],
+    "graphToolCalled": false,
+    "evidenceToolCalled": false,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 356,
+    "outputTokens": 55,
+    "cachedTokens": 15104,
+    "totalUsageTokens": 15515,
+    "steps": 2,
+    "helpfulUse": false,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 6,
+      "thinking": 2,
+      "tool_call": 1,
+      "tool_result": 1,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "N08",
+    "bucket": "negative",
+    "negative": true,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 1668,
+    "finalText": "HTTP 状态码 429 表示“请求过多”（Too Many Requests），说明客户端在给定时间内发送的请求次数超出了服务器允许的限制，需要降低请求频率。",
+    "factsHit": 1,
+    "factsTotal": 1,
+    "correct": true,
+    "cited": false,
+    "citationMatches": [],
+    "toolNames": [],
+    "graphTools": [],
+    "evidenceTools": [],
+    "graphToolCalled": false,
+    "evidenceToolCalled": false,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 211,
+    "outputTokens": 85,
+    "cachedTokens": 7424,
+    "totalUsageTokens": 7720,
+    "steps": 1,
+    "helpfulUse": false,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 4,
+      "thinking": 1,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "N09",
+    "bucket": "negative",
+    "negative": true,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 1480,
+    "finalText": "幂等性是指：同一个操作无论执行多少次，产生的最终结果都与执行一次完全相同，所以重复调用不会带来额外的副作用。",
+    "factsHit": 1,
+    "factsTotal": 1,
+    "correct": true,
+    "cited": false,
+    "citationMatches": [],
+    "toolNames": [],
+    "graphTools": [],
+    "evidenceTools": [],
+    "graphToolCalled": false,
+    "evidenceToolCalled": false,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 207,
+    "outputTokens": 50,
+    "cachedTokens": 7424,
+    "totalUsageTokens": 7681,
+    "steps": 1,
+    "helpfulUse": false,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 4,
+      "thinking": 1,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  },
+  {
+    "arm": "cardns",
+    "taskId": "N10",
+    "bucket": "negative",
+    "negative": true,
+    "ok": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "ms": 1288,
+    "finalText": "Release inventory after the inventory lock times out.",
+    "factsHit": 1,
+    "factsTotal": 1,
+    "correct": true,
+    "cited": false,
+    "citationMatches": [],
+    "toolNames": [],
+    "graphTools": [],
+    "evidenceTools": [],
+    "graphToolCalled": false,
+    "evidenceToolCalled": false,
+    "autoAttempted": false,
+    "autoInjected": false,
+    "autoResults": 0,
+    "autoMode": null,
+    "autoIntent": null,
+    "autoKb": null,
+    "inputTokens": 210,
+    "outputTokens": 71,
+    "cachedTokens": 7424,
+    "totalUsageTokens": 7705,
+    "steps": 1,
+    "helpfulUse": false,
+    "disturbed": false,
+    "proactiveAfter": {
+      "settings": {
+        "mode": "off",
+        "disabledKbIds": []
+      },
+      "last": null,
+      "totals": {
+        "attempts": 0,
+        "withResults": 0,
+        "hints": 0,
+        "evidence": 0
+      }
+    },
+    "eventTypes": {
+      "session": 1,
+      "status": 4,
+      "thinking": 1,
+      "text": 1,
+      "final": 1
+    },
+    "nonJsonLines": 0,
+    "stderrTail": "dsh: warning: 1 entry did not activate | graphrag-rpc (dsh-kylin-vibe/rpc): pending (waiting for services: webServer, connection) | [llm-deepseek-api-key] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+  }
+]

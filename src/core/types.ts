@@ -128,6 +128,25 @@ export interface CommunitySummary {
   readonly fingerprintAt: string
 }
 
+/** v0.3 P1：某来源（文件）→ 衍生对象反查摘要（forget dry-run / 影响面审计）。
+ * 对象 ID 为当前图谱实体/关系 ID；列表按 ID 有界（limit），counts 为全量计数。 */
+export interface SourceDerivedSummary {
+  readonly sourceId: number
+  readonly path: string
+  readonly counts: { readonly entities: number; readonly relations: number; readonly communities: number }
+  readonly entities: readonly { readonly id: number; readonly name: string; readonly type: EntityType }[]
+  readonly relations: readonly { readonly id: number; readonly src: string; readonly dst: string; readonly type: RelationType }[]
+  readonly communityIds: readonly number[]
+  readonly truncated: boolean
+}
+
+export interface ForgetOptions {
+  /** 只读预演：在事务内执行同一删除逻辑后回滚，不改变数据；返回 dryRun:true 与（file 目标）sourceImpact。 */
+  readonly dryRun?: boolean
+  /** dry-run 影响面列表上限（1..200，缺省 50）。 */
+  readonly limit?: number
+}
+
 // ── 隔离区与批次 ─────────────────────────────────────────────────────────────
 
 export type QuarantineErrorCode = 'PARSE_FAILED' | 'LLM_ERROR' | 'SCHEMA_INVALID'
@@ -216,6 +235,15 @@ export interface QueryMeta {
   readonly tokensIn?: number
   readonly tokensOut?: number
   readonly coverage: string
+  /** v0.2：auto 路由时记录请求模式与路由依据（显式 local/global 调用不带）。 */
+  readonly requestedMode?: 'local' | 'global' | 'auto'
+  readonly routeReason?: string
+  /** P1：local PPR 段落节点数、被过滤/降权的三元组数（全局/旧路径缺省）。 */
+  readonly pprChunkNodes?: number
+  readonly pprChunkNodesSkipped?: boolean
+  readonly chunkFusion?: 'rrf' | 'append'
+  readonly relationsFiltered?: number
+  readonly relationsDownweighted?: number
 }
 
 /** local/global 查询的统一证据包（0204 §2.1）。分级呈现：结构理解层
@@ -331,6 +359,32 @@ export interface IndexStatus {
     readonly entities: number
     readonly lastIndexAt: number | null
   }[]
+  /** v0.2：累计 LLM 成本（来自 extraction_batch 汇总）与索引器版本/配置指纹。 */
+  readonly cost?: IndexCostSummary
+  readonly indexer?: IndexerInfo
+}
+
+/** 累计成本（单个 KB；提取批次汇总，包含 aborted 的已消耗成本）。 */
+export interface IndexCostSummary {
+  readonly llmCalls: number
+  readonly tokensIn: number
+  readonly tokensOut: number
+  readonly batches: number
+  readonly failedBatches: number
+  readonly abortedBatches: number
+  readonly lastBatchAt: number | null
+}
+
+/** 索引器版本与配置指纹（v0.2）：索引完成后落 meta，status 可读。 */
+export interface IndexerInfo {
+  readonly version: string
+  readonly configHash: string
+  readonly codeExtract: 'llm' | 'hybrid' | 'deterministic'
+  readonly lastDeterministicFiles: number
+  readonly recordedAt: number | null
+  /** 当前代码配置的指纹/是否已偏离上次索引（v0.2 status 对比）。 */
+  readonly currentConfigHash?: string
+  readonly configStale?: boolean
 }
 
 export interface IndexReport {
@@ -351,6 +405,8 @@ export interface IndexReport {
   readonly aborted: boolean
   /** F2：阶段 G 单社区摘要失败数（成功轮省略为 0 语义） */
   readonly summariesFailed?: number
+  /** v0.2：本轮使用确定性抽取的代码文件数。 */
+  readonly deterministicFiles?: number
 }
 
 export type ForgetTarget =
@@ -367,6 +423,108 @@ export interface ForgetReport {
     readonly summaries: number
   }
   readonly communitiesRebuilt: number
+  /** 仅 dryRun 时出现：确认是只读预演。 */
+  readonly dryRun?: true
+  /** 仅 file 目标 dry-run 时出现：该来源当前衍生的实体/关系/社区与计数。 */
+  readonly sourceImpact?: SourceDerivedSummary
+}
+
+/** P2 知识缺口分析（只读启发式；建议不是结论，不自动改图谱）。 */
+export interface KnowledgeGaps {
+  readonly kbName: string
+  readonly generatedAt: number
+  readonly heuristic: true
+  readonly note: string
+  readonly counts: {
+    readonly orphanEntities: number
+    readonly isolatedCommunities: number
+    readonly lowConfidenceRelations: number
+    readonly staleFiles: number
+    readonly components: number
+  }
+  readonly orphanEntities: readonly { readonly name: string; readonly type: string; readonly degree: number }[]
+  readonly isolatedCommunities: readonly { readonly id: number; readonly memberCount: number; readonly sample: readonly string[] }[]
+  readonly lowConfidenceRelations: readonly { readonly id: number; readonly src: string; readonly dst: string; readonly type: string; readonly confidence: number }[]
+  readonly staleFiles: readonly { readonly path: string; readonly state: string }[]
+  readonly componentsTop: readonly { readonly size: number; readonly sample: readonly string[] }[]
+  readonly recommendations: readonly string[]
+}
+
+/** P2 OKF/Markdown 只读导出（单向快照；不写回图谱）。 */
+export interface OkfExportOptions {
+  /** 输出目录；缺省 <dataDir>/exports/okf-<kb>-<timestamp>。 */
+  readonly outDir?: string
+  /** 可选 cwd，参与 KB 解析（面板调用传 id，不依赖 cwd）。 */
+  readonly cwd?: string
+}
+
+export interface OkfExportResult {
+  readonly format: 'okf-markdown-v1'
+  readonly kbName: string
+  /** 写入文件的绝对目录。 */
+  readonly outDir: string
+  readonly generatedAt: number
+  readonly files: readonly { readonly path: string; readonly bytes: number }[]
+  readonly stats: { readonly entities: number; readonly relations: number; readonly communities: number; readonly files: number; readonly bytes: number }
+  readonly note: string
+}
+
+/** v0.3 P1：实体归并/别名身份管理（显式审计，可撤销手动合并）。 */
+export const MERGE_RULE_VERSION = 'norm-name-v1'
+
+export interface IdentityEntity {
+  readonly id: number
+  readonly name: string
+  readonly type: EntityType
+  readonly degree: number
+  readonly communityId: number | null
+  readonly aliases: readonly string[]
+}
+
+/** 归并审计：手动 merge 有 sourceId/targetId 且可 undo；自动 norm-name 归并 sourceId=null（仅留痕）。 */
+export interface MergeAuditEntry {
+  readonly id: number
+  readonly sourceId: number | null
+  readonly targetId: number
+  readonly sourceName: string
+  readonly targetName: string
+  readonly rule: 'manual-merge' | 'norm-name'
+  readonly score: number
+  readonly at: number
+  readonly undoneAt: number | null
+  readonly canUndo: boolean
+}
+
+export interface AliasAuditEntry {
+  readonly id: number
+  readonly entityId: number
+  readonly alias: string
+  readonly action: 'add' | 'remove'
+  readonly actor: 'auto' | 'user'
+  readonly at: number
+}
+
+export interface IdentityOverview {
+  readonly kbName: string
+  readonly ruleVersion: string
+  readonly entities: readonly IdentityEntity[]
+  readonly merges: readonly MergeAuditEntry[]
+  readonly aliasAudit: readonly AliasAuditEntry[]
+}
+
+export interface AliasMutationResult {
+  readonly entity: IdentityEntity
+  readonly changed: boolean
+}
+
+export interface MergeEntitiesResult {
+  readonly audit: MergeAuditEntry
+  readonly target: IdentityEntity
+}
+
+export interface UndoMergeResult {
+  readonly audit: MergeAuditEntry
+  readonly restored: readonly IdentityEntity[]
 }
 
 // ── 稳定错误码（0204 §5）────────────────────────────────────────────────────

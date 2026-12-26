@@ -91,8 +91,10 @@ const announcement = typeof registered.sections[0].text === 'function'
   ? registered.sections[0].text({ session: { header: { cwd: '/ws' } } })
   : registered.sections[0].text
 assert.ok(announcement.includes('graphrag_query'))
-assert.ok(announcement.includes('冒烟库'), '动态公告应包含现有知识库名单')
-assert.ok(announcement.includes('当前知识库名单'), '动态公告应注入知识库目录段')
+assert.ok(announcement.length <= 300, `触发卡公告应 ≤300 字（实际 ${announcement.length}）`)
+assert.ok(!announcement.includes('冒烟库'), 'v0.2：KB 名单移出系统提示（改由 graphrag_status 返回）')
+assert.ok(!announcement.includes('当前知识库名单'), 'v0.2：不再注入动态目录段')
+assert.ok(provider.proactiveStats().settings.mode === 'evidence', '自动预检默认 evidence（无已保存 proactive.json 设置时）')
 
 // ── 3b. rpc 通道：provider 未注册也必须先注册路由（v0.1.5 热安装修复）──────
 

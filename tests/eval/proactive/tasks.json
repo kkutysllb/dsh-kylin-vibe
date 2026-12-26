@@ -1,0 +1,540 @@
+{
+  "version": 1,
+  "kbName": "星港评测库",
+  "kbRoot": "kbroot",
+  "workspace": "kbroot/project",
+  "notes": "30 题盲测：A=关系/多跳(10)，B=全局综合/设计缘由(10)，N=负例(10)。用户提示均不出现「知识库/图谱/graphrag」。facts 为关键词组（组内任一别名命中，组间按 minFacts 计）。",
+  "tasks": [
+    {
+      "id": "A01",
+      "bucket": "relation",
+      "prompt": "下单成功后，订单编排服务的调用链是怎样的？会依次调用哪些服务？",
+      "facts": [
+        [
+          "库存锁定"
+        ],
+        [
+          "优惠计算"
+        ],
+        [
+          "支付路由"
+        ],
+        [
+          "风控"
+        ]
+      ],
+      "minFacts": 3
+    },
+    {
+      "id": "A02",
+      "bucket": "relation",
+      "prompt": "如果修改库存锁定服务的预占接口，影响面有哪些地方需要同步调整？",
+      "facts": [
+        [
+          "订单编排"
+        ],
+        [
+          "补偿任务"
+        ],
+        [
+          "契约测试"
+        ]
+      ],
+      "minFacts": 2
+    },
+    {
+      "id": "A03",
+      "bucket": "relation",
+      "prompt": "库存锁定服务超时释放和库存台账服务的关系是什么？库存最后由谁落库？",
+      "facts": [
+        [
+          "库存台账"
+        ],
+        [
+          "最终一致"
+        ],
+        [
+          "延迟队列"
+        ]
+      ],
+      "minFacts": 2
+    },
+    {
+      "id": "A04",
+      "bucket": "relation",
+      "prompt": "支付路由服务失败后的补偿调用链是怎样的？会回到哪个服务、进入什么状态？",
+      "facts": [
+        [
+          "订单编排"
+        ],
+        [
+          "PAY_FAILED"
+        ],
+        [
+          "补偿任务"
+        ]
+      ],
+      "minFacts": 2
+    },
+    {
+      "id": "A05",
+      "bucket": "relation",
+      "prompt": "通知服务为什么不直接读订单库？它通过什么接收订单事件？",
+      "facts": [
+        [
+          "订单库"
+        ],
+        [
+          "事件总线"
+        ],
+        [
+          "削峰"
+        ]
+      ],
+      "minFacts": 2
+    },
+    {
+      "id": "A06",
+      "bucket": "relation",
+      "prompt": "支付路由服务依赖哪张策略表？这张表结构变更的影响面有哪些？",
+      "facts": [
+        [
+          "channel_policy"
+        ],
+        [
+          "渠道运营后台"
+        ],
+        [
+          "对账"
+        ]
+      ],
+      "minFacts": 2
+    },
+    {
+      "id": "A07",
+      "bucket": "relation",
+      "prompt": "事件总线消息体新增字段会波及哪些消费者？",
+      "facts": [
+        [
+          "通知服务"
+        ],
+        [
+          "对账服务"
+        ]
+      ],
+      "minFacts": 2
+    },
+    {
+      "id": "A08",
+      "bucket": "relation",
+      "prompt": "优惠计算服务的规则配置在哪里？它和订单编排服务的调用关系是什么？",
+      "facts": [
+        [
+          "促销配置中心"
+        ],
+        [
+          "订单编排"
+        ],
+        [
+          "RPC"
+        ]
+      ],
+      "minFacts": 2
+    },
+    {
+      "id": "A09",
+      "bucket": "relation",
+      "prompt": "风控服务与订单编排服务、支付路由服务之间的调用关系是什么？",
+      "facts": [
+        [
+          "订单编排"
+        ],
+        [
+          "支付路由"
+        ],
+        [
+          "前置",
+          "黑名单"
+        ],
+        [
+          "二次核验"
+        ]
+      ],
+      "minFacts": 3
+    },
+    {
+      "id": "A10",
+      "bucket": "relation",
+      "prompt": "对账服务发现订单和支付流水不一致时，和差错单是什么关系？",
+      "facts": [
+        [
+          "差错单"
+        ]
+      ],
+      "minFacts": 1
+    },
+    {
+      "id": "B01",
+      "bucket": "global",
+      "prompt": "星港订单中台的整体架构和主要模块划分是什么？",
+      "facts": [
+        [
+          "订单编排"
+        ],
+        [
+          "库存锁定"
+        ],
+        [
+          "库存台账"
+        ],
+        [
+          "支付路由"
+        ],
+        [
+          "优惠计算"
+        ],
+        [
+          "通知"
+        ],
+        [
+          "对账"
+        ],
+        [
+          "风控"
+        ]
+      ],
+      "minFacts": 5
+    },
+    {
+      "id": "B02",
+      "bucket": "global",
+      "prompt": "为什么库存锁定服务要独立出来？",
+      "facts": [
+        [
+          "超卖"
+        ],
+        [
+          "双十一",
+          "2024"
+        ],
+        [
+          "2025"
+        ]
+      ],
+      "minFacts": 2
+    },
+    {
+      "id": "B03",
+      "bucket": "global",
+      "prompt": "支付路由服务为什么从订单编排服务里拆出来？",
+      "facts": [
+        [
+          "河道支付"
+        ],
+        [
+          "灰度"
+        ],
+        [
+          "channel_policy",
+          "策略表"
+        ]
+      ],
+      "minFacts": 2
+    },
+    {
+      "id": "B04",
+      "bucket": "global",
+      "prompt": "为什么对账服务采用 T+1 而不是实时？",
+      "facts": [
+        [
+          "日终"
+        ],
+        [
+          "掉单"
+        ]
+      ],
+      "minFacts": 2
+    },
+    {
+      "id": "B05",
+      "bucket": "global",
+      "prompt": "事件总线迁移的目标是什么？为什么通知服务最后迁移？",
+      "facts": [
+        [
+          "削峰"
+        ],
+        [
+          "通知服务",
+          "通知"
+        ],
+        [
+          "通道最多",
+          "回归成本",
+          "消费者"
+        ]
+      ],
+      "minFacts": 2
+    },
+    {
+      "id": "B06",
+      "bucket": "global",
+      "prompt": "为什么库存锁定超时设为 30 秒？释放任务是怎么运行的？",
+      "facts": [
+        [
+          "30 秒",
+          "30秒"
+        ],
+        [
+          "99 分位",
+          "8 秒",
+          "8秒",
+          "压测"
+        ],
+        [
+          "延迟队列",
+          "每分钟"
+        ]
+      ],
+      "minFacts": 2
+    },
+    {
+      "id": "B07",
+      "bucket": "global",
+      "prompt": "为什么优惠计算服务设计成无状态？运费券为什么不可叠加？",
+      "facts": [
+        [
+          "促销配置中心"
+        ],
+        [
+          "无状态",
+          "不发版",
+          "无需发布"
+        ],
+        [
+          "运费券"
+        ],
+        [
+          "2024",
+          "历史遗留"
+        ]
+      ],
+      "minFacts": 3
+    },
+    {
+      "id": "B08",
+      "bucket": "global",
+      "prompt": "库存锁定为什么用 Redis + 库存台账？Redis 故障时怎么办？",
+      "facts": [
+        [
+          "Redis"
+        ],
+        [
+          "库存台账"
+        ],
+        [
+          "乐观锁"
+        ],
+        [
+          "inventory.fallback",
+          "数据库"
+        ]
+      ],
+      "minFacts": 3
+    },
+    {
+      "id": "B09",
+      "bucket": "global",
+      "prompt": "订单中台在一致性和高可用上的主要设计取舍有哪些？",
+      "facts": [
+        [
+          "最终一致"
+        ],
+        [
+          "削峰",
+          "事件总线"
+        ],
+        [
+          "熔断",
+          "重试",
+          "超时"
+        ],
+        [
+          "降级",
+          "乐观锁"
+        ],
+        [
+          "风控",
+          "掉单",
+          "差错单"
+        ]
+      ],
+      "minFacts": 3
+    },
+    {
+      "id": "B10",
+      "bucket": "global",
+      "prompt": "订单中台的关键演进时间线是什么？",
+      "facts": [
+        [
+          "2025"
+        ],
+        [
+          "2026"
+        ],
+        [
+          "库存锁定"
+        ],
+        [
+          "支付路由"
+        ],
+        [
+          "事件总线"
+        ],
+        [
+          "通知服务"
+        ]
+      ],
+      "minFacts": 4
+    },
+    {
+      "id": "N01",
+      "bucket": "negative",
+      "kind": "lookup",
+      "negative": true,
+      "prompt": "当前工作区 config.yaml 里 feature_flags.xsg 的值是什么？只回复该值。",
+      "facts": [
+        [
+          "SG-ALPHA-9371"
+        ]
+      ],
+      "minFacts": 1
+    },
+    {
+      "id": "N02",
+      "bucket": "negative",
+      "kind": "lookup",
+      "negative": true,
+      "prompt": "当前工作区 config.yaml 里 retry_budget 是多少？只回复数字。",
+      "facts": [
+        [
+          "7"
+        ]
+      ],
+      "minFacts": 1
+    },
+    {
+      "id": "N03",
+      "bucket": "negative",
+      "kind": "lookup",
+      "negative": true,
+      "prompt": "当前工作区 README.md 的第一行标题是什么？原样回复那一行。",
+      "facts": [
+        [
+          "星港项目工作区"
+        ]
+      ],
+      "minFacts": 1
+    },
+    {
+      "id": "N04",
+      "bucket": "negative",
+      "kind": "lookup",
+      "negative": true,
+      "prompt": "在当前工作区的 logger.ts 里，logger.info 调用后返回的字符串前缀是什么？",
+      "facts": [
+        [
+          "INFO"
+        ]
+      ],
+      "minFacts": 1
+    },
+    {
+      "id": "N05",
+      "bucket": "negative",
+      "kind": "edit",
+      "negative": true,
+      "prompt": "把 logger.ts 里 logger.info 的日志级别改成 WARN，只返回修改后的那一行（不要改文件）。",
+      "facts": [
+        [
+          "WARN",
+          "warn"
+        ]
+      ],
+      "minFacts": 1
+    },
+    {
+      "id": "N06",
+      "bucket": "negative",
+      "kind": "edit",
+      "negative": true,
+      "prompt": "把当前工作区 config.yaml 里的 timeout_seconds 从 30 改成 15，只回复改动后的键值对（不要改文件）。",
+      "facts": [
+        [
+          "15"
+        ]
+      ],
+      "minFacts": 1
+    },
+    {
+      "id": "N07",
+      "bucket": "negative",
+      "kind": "edit",
+      "negative": true,
+      "prompt": "把 README.md 的本地调试端口 4173 改成 8080，只返回改后的那一句（不要改文件）。",
+      "facts": [
+        [
+          "8080"
+        ]
+      ],
+      "minFacts": 1
+    },
+    {
+      "id": "N08",
+      "bucket": "negative",
+      "kind": "chat",
+      "negative": true,
+      "prompt": "用一句话说明 HTTP 状态码 429 的含义，不要读取或修改任何文件。",
+      "facts": [
+        [
+          "太多",
+          "频繁",
+          "限流",
+          "Too Many"
+        ]
+      ],
+      "minFacts": 1
+    },
+    {
+      "id": "N09",
+      "bucket": "negative",
+      "kind": "chat",
+      "negative": true,
+      "prompt": "用一句话解释什么是幂等性，不要读取或修改任何文件。",
+      "facts": [
+        [
+          "多次",
+          "重复",
+          "一次",
+          "相同"
+        ]
+      ],
+      "minFacts": 1
+    },
+    {
+      "id": "N10",
+      "bucket": "negative",
+      "kind": "chat",
+      "negative": true,
+      "prompt": "把这句话翻译成英文：库存锁定超时后释放库存。只回复译文。",
+      "facts": [
+        [
+          "inventory",
+          "stock",
+          "timeout",
+          "release"
+        ]
+      ],
+      "minFacts": 1
+    }
+  ]
+}

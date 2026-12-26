@@ -1,0 +1,6 @@
+# 星港项目工作区配置
+feature_flags:
+  xsg: "SG-ALPHA-9371"
+retry_budget: 7
+timeout_seconds: 30
+owner: "order-platform"

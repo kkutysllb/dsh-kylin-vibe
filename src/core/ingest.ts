@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs'
 
 import { chunkText, estimateTokens, type ChunkOptions } from './chunker.ts'
+import { extractCodeDeterministic, isCodeFile } from './code-extract.ts'
 import { DOC_EXTRACT_EXTS, extOf, extractDocText, IMAGE_EXTS, imageMimeOf, LEGACY_EXTS } from './extract-doc.ts'
 import { computeMentions, extractChunk, extractImage, type LlmCompleter, type VisionCompleter } from './extractor.ts'
 import { normName, type ExtractedItem } from './types.ts'
@@ -36,7 +37,11 @@ export interface IngestConfig {
   readonly chunk?: ChunkOptions
   readonly extract?: { readonly minConfidence?: number; readonly repairRetries?: number }
   readonly community?: { readonly recomputeThreshold?: number }
+  /** v0.2 代码文件抽取策略：hybrid（默认）= 确定性结构边 + LLM；deterministic = 只跑确定性（零 LLM）；llm = 旧行为。 */
+  readonly codeExtract?: CodeExtractMode
 }
+
+export type CodeExtractMode = 'llm' | 'hybrid' | 'deterministic'
 
 export interface IngestDeps {
   readonly llm: LlmCompleter
@@ -104,6 +109,7 @@ export async function runIngest(
   const roots = cfg.roots ?? cfg.authorizedRoots
   const scan = scanRoots(roots, cfg.authorizedRoots, cfg.excludes)
   const diff = diffAgainstIndex(scan.files, store.listSources())
+  const scannedPathSet = new Set(scan.files.map(f => f.path))
 
   const before = store.counts()
   const batchId = store.startBatch(diff.added.length + diff.changed.length)
@@ -112,6 +118,7 @@ export async function runIngest(
   let skipped = 0
   let aborted = false
   let summariesFailed = 0
+  let deterministicFiles = 0
 
   // F2 根因修：startBatch 之后整体 try/catch——致命异常先 finishBatch('failed') 再 rethrow，
   // 不再留下永久 running 的僵尸批次（0302 §3#2）。区块内部缩进保持原状以减小 diff。
@@ -143,7 +150,7 @@ export async function runIngest(
     srcId: number,
     f: { readonly path: string },
     text: string,
-    precomputed?: { readonly items: ExtractedItem },
+    opts: { readonly visionPrecomputed?: ExtractedItem; readonly deterministicItems?: ExtractedItem; readonly deterministicOnly?: boolean } = {},
   ): Promise<{
     aborted: boolean; fileFailed: boolean; fileQuarantined: boolean
     llmCalls: number; tokensIn: number; tokensOut: number; quarantined: number
@@ -161,8 +168,8 @@ export async function runIngest(
     let tokensIn = 0
     let tokensOut = 0
 
-    if (precomputed !== undefined) {
-      const all = precomputed.items
+    if (opts.visionPrecomputed !== undefined) {
+      const all = opts.visionPrecomputed
       const pendingRels = [...all.relations]
       for (const chunkRow of store.getChunks(srcId)) {
         const names = all.entities.filter(e => chunkRow.text.includes(e.n)).map(e => e.n)
@@ -179,6 +186,55 @@ export async function runIngest(
       }
       tokensIn = estimateTokens(text)
       return { aborted: false, fileFailed, fileQuarantined, llmCalls, tokensIn, tokensOut, quarantined: q }
+    }
+
+    // v0.2 确定性代码抽取（零 LLM）：每实体/关系按名称出现位置挂证据 chunk；
+    // 实体至少落一个 chunk，关系端点必随关系一起入 delta（applyExtraction 要求
+    // 端点实体在 delta.entities 或已在库中）。多 chunk 内重复出现只补 mention。
+    if (opts.deterministicItems !== undefined) {
+      const items = opts.deterministicItems
+      const chunkRows = store.getChunks(srcId)
+      const firstChunk = chunkRows[0]
+      if (firstChunk !== undefined && (items.entities.length > 0 || items.relations.length > 0)) {
+        const byName = new Map(items.entities.map(e => [e.n, e]))
+        const relKey = (r: { s: string; r: string; o: string }): string => `${r.s}\u0000${r.r}\u0000${r.o}`
+        const rels = [...new Map(items.relations.map(r => [relKey(r), r])).values()]
+        const relAssignment = new Map<string, number>()
+        for (const r of rels) {
+          const hit = chunkRows.find(c => c.text.includes(r.s)) ?? chunkRows.find(c => c.text.includes(r.o))
+          relAssignment.set(relKey(r), (hit ?? firstChunk).id)
+        }
+        for (const chunkRow of chunkRows) {
+          const chunkRels = rels.filter(r => relAssignment.get(relKey(r)) === chunkRow.id)
+          const relationNames = new Set(chunkRels.flatMap(r => [r.s, r.o]))
+          const appear = items.entities.filter(e => chunkRow.text.includes(e.n))
+          const forced = items.entities.filter(e => relationNames.has(e.n))
+          const ents = [...new Map([...appear, ...forced].map(e => [e.n, e])).values()]
+          if (ents.length === 0 && chunkRels.length === 0) continue
+          const names = ents.map(e => e.n)
+          store.applyExtraction({
+            sourceId: srcId, chunkId: chunkRow.id,
+            entities: ents.map(e => ({ normName: normName(e.n), name: e.n, type: e.t, description: e.d, confidence: e.c })),
+            relations: chunkRels.map(r => ({ srcNorm: normName(r.s), dstNorm: normName(r.o), type: r.r, description: r.d, confidence: r.c })),
+            mentions: computeMentions(chunkRow.text, names),
+          })
+        }
+        // 兜底：极端情况下（如实体名不在任何 chunk 文本里且无关系）仍确保实体落库。
+        const created = new Set<string>()
+        for (const c of chunkRows) for (const e of items.entities) if (c.text.includes(e.n)) created.add(e.n)
+        for (const r of rels) created.add(r.s), created.add(r.o)
+        const missing = items.entities.filter(e => !created.has(e.n) && byName.has(e.n))
+        if (missing.length > 0) {
+          store.applyExtraction({
+            sourceId: srcId, chunkId: firstChunk.id,
+            entities: missing.map(e => ({ normName: normName(e.n), name: e.n, type: e.t, description: e.d, confidence: e.c })),
+            relations: [], mentions: [],
+          })
+        }
+      }
+      if (opts.deterministicOnly === true) {
+        return { aborted: false, fileFailed, fileQuarantined, llmCalls: 0, tokensIn: 0, tokensOut: 0, quarantined: q }
+      }
     }
 
     for (const chunkRow of store.getChunks(srcId)) {
@@ -291,7 +347,7 @@ export async function runIngest(
       }
       // 视觉抽取结果作为预计算 SPO 直接入图（合成正文仅作 chunk/证据载体，不二次抽取）
       const imageText = renderImageText(imageRes.items)
-      const r = await runPipeline(src.id, f, imageText, { items: imageRes.items })
+      const r = await runPipeline(src.id, f, imageText, { visionPrecomputed: imageRes.items })
       if (r.aborted) { aborted = true; store.setSourceState(src.id, 'pending'); done++; break }
       finishPipeline(src.id, r)
       done++
@@ -319,6 +375,20 @@ export async function runIngest(
       store.setSourceState(src.id, 'failed', 'skipped-binary')
       done++
       continue
+    }
+    const codeMode: CodeExtractMode = cfg.codeExtract ?? 'hybrid'
+    if (isCodeFile(f.path) && codeMode !== 'llm') {
+      const codeText = buf.toString('utf8')
+      let det: ExtractedItem | null = null
+      try { det = extractCodeDeterministic(f.path, codeText, scannedPathSet) } catch { det = null }
+      if (det !== null && (det.entities.length > 0 || det.relations.length > 0)) {
+        const r = await runPipeline(src.id, f, codeText, { deterministicItems: det, deterministicOnly: codeMode === 'deterministic' })
+        if (r.aborted) { aborted = true; store.setSourceState(src.id, 'pending'); done++; break }
+        deterministicFiles++
+        finishPipeline(src.id, r)
+        done++
+        continue
+      }
     }
     const r = await runPipeline(src.id, f, buf.toString('utf8'))
     if (r.aborted) { aborted = true; store.setSourceState(src.id, 'pending'); done++; break }
@@ -385,6 +455,7 @@ export async function runIngest(
     quarantined,
     aborted,
     summariesFailed,
+    deterministicFiles,
   }
   } catch (err) {
     store.finishBatch(batchId, 'failed', cost)

@@ -30,6 +30,7 @@
   ],
   "exclude": [
     "tests/eval/fixtures/**",
+    "tests/eval/proactive/kbroot/**",
     "node_modules"
   ]
 }

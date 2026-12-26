@@ -12,10 +12,13 @@
         # extract: { minConfidence: 0.6, repairRetries: 1 }
         # community: { recomputeThreshold: 0.05 }
         # chunk: { overlapTokens: 100 }   # 相邻块重叠 token（0 关闭）
+        # codeExtract: hybrid              # v0.2：代码文件抽取策略 llm | hybrid（默认，确定性结构边+LLM）| deterministic（仅确定性，省 LLM）
+        # proactiveMode: evidence          # 自动预检初始档位（无已保存 proactive.json 时）：evidence 默认（0307 复验后拍板）| off 关闭 | hint 轻量提示；已保存设置/单库关闭优先
         # dataDir: '/abs/path'                     # 缺省 $DSH_HOME/graphrag → ~/.dsh/graphrag
     - id: graphrag-rpc
       name: 'dsh-kylin-vibe/rpc'
     - id: graphrag-tools
       name: 'dsh-kylin-vibe/tool'
+      # playbookSkill: false           # 0304 评测后默认关：暴露 graphrag-playbook 只会被自动加载、增加 step/token 无收益；仅弱遵从模型显式 true 才注册
     # M3: - id: graphrag-config
     #      name: 'dsh-kylin-vibe/config'
