@@ -75,7 +75,16 @@ export interface IndexStatus {
 
 export interface IndexReport {
   readonly files: { readonly new: number; readonly changed: number; readonly deleted: number; readonly skipped: number }
-  readonly graphDelta: { readonly entitiesAdded: number; readonly relationsAdded: number; readonly communitiesRebuilt: number; readonly summariesRecomputed: number }
+  readonly graphDelta: {
+    readonly entitiesAdded: number
+    readonly relationsAdded: number
+    readonly communitiesRebuilt: number
+    readonly summariesRecomputed: number
+    /** 0320：本轮社区重算方式（skipped/incremental/full/full-preserved）。 */
+    readonly communitiesMode?: 'skipped' | 'incremental' | 'full' | 'full-preserved'
+    /** 0320：通过稳定身份匹配复用旧 community id 的社区数。 */
+    readonly communitiesReused?: number
+  }
   readonly cost: { readonly llmCalls: number; readonly tokensIn: number; readonly tokensOut: number }
   readonly quarantined: number
   readonly aborted: boolean
@@ -109,6 +118,8 @@ export interface GraphRagProvider {
   listKbs(): readonly KnowledgeBase[]
   createKb(input: { readonly name: string; readonly roots: readonly string[]; readonly description?: string }): KnowledgeBase
   updateKb(id: string, patch: { readonly name?: string; readonly roots?: readonly string[]; readonly description?: string | null }): KnowledgeBase
+  getKbSchema?(id: string): { readonly schema: { readonly version: 1; readonly updatedAt: number; readonly entityTypes: readonly { readonly name: string; readonly parent?: string; readonly description?: string }[]; readonly relationTypes: readonly { readonly name: string; readonly parent?: string; readonly description?: string }[] } | null }
+  setKbSchema?(id: string, schema: unknown): KnowledgeBase
   deleteKb(id: string): ForgetReport
   status(target?: KbRef): Promise<IndexStatus>
   index(target: KbRef, opts: IndexOptions, signal: AbortSignal, sessionId?: string): Promise<IndexReport>

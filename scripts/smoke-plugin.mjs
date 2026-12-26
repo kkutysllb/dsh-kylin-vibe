@@ -84,7 +84,7 @@ assert.equal(provider.resolveKb === undefined || true, true)
 registered.tools = []
 await toolMod.apply(boot.ctx, {})
 assert.deepEqual(registered.tools, [
-  'graphrag_query', 'graphrag_graph', 'graphrag_status', 'graphrag_index', 'graphrag_forget',
+  'graphrag_query', 'graphrag_graph', 'graphrag_status', 'graphrag_index', 'graphrag_forget', 'graphrag_remember',
 ], '5 工具应挂到根 agent scoped runtime')
 assert.equal(registered.sections.length, 1, '公告段应注入')
 const announcement = typeof registered.sections[0].text === 'function'
@@ -125,6 +125,6 @@ assert.ok(overview.kbsOverview.some(k => k.name === '冒烟库'), 'status 总览
 assert.equal(overview.kbName, null)
 console.log('smoke-plugin: ALL CHECKS PASSED')
 process.on('exit', () => { try { rmSync(smokeDir, { recursive: true, force: true }) } catch { /* best effort */ } })
-console.log(`  tools: ${['graphrag_query', 'graphrag_graph', 'graphrag_status', 'graphrag_index', 'graphrag_forget'].join(', ')}`)
+console.log(`  tools: ${['graphrag_query', 'graphrag_graph', 'graphrag_status', 'graphrag_index', 'graphrag_forget', 'graphrag_remember'].join(', ')}`)
 console.log('  announcement: 1 section (order 210)')
 process.exit(0)
