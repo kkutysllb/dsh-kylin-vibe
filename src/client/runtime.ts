@@ -6,7 +6,7 @@
  */
 
 import type { HostBridge } from './bridge.ts'
-import { unwrap, type ClientRpc, type CreateKbInput, type EstimateView, type KbView, type ProactiveModeView, type Snapshot, type UpdateKbInput } from './protocol.ts'
+import { unwrap, type ClientRpc, type CreateKbInput, type EstimateView, type KbView, type ProactiveModeView, type SchemaViewKb, type SetKbSchemaInput, type Snapshot, type UpdateKbInput } from './protocol.ts'
 
 export const RPC_CHANNEL = '/dsh-kylin-vibe'
 
@@ -42,6 +42,10 @@ export interface KbRuntime {
   stop(): void
   create(input: CreateKbInput): Promise<void>
   update(input: UpdateKbInput): Promise<void>
+  /** P1：读 KB 自定义 schema（无配置 = { schema: null }）。 */
+  getSchema(id: string): Promise<{ readonly schema: SchemaViewKb | null }>
+  /** P1：保存/清除 KB 自定义 schema（写后刷新快照）。 */
+  setSchema(input: SetKbSchemaInput): Promise<void>
   remove(id: string): Promise<void>
   startIndex(id: string, retryQuarantined?: boolean): Promise<void>
   cancel(id: string): Promise<void>
@@ -147,6 +151,8 @@ export function createKbRuntime(deps: KbRuntimeDeps): KbRuntime {
     },
     create: (input: CreateKbInput) => withRefresh(() => call('createKb', input), t('noticeKbCreated', { name: input.name }), t('noticeKbCreateFailed')),
     update: (input: UpdateKbInput) => withRefresh(() => call('updateKb', input), t('noticeKbUpdated'), t('noticeKbUpdateFailed')),
+    getSchema: (id: string) => call<{ readonly schema: SchemaViewKb | null }>('getKbSchema', { id }),
+    setSchema: (input: SetKbSchemaInput) => withRefresh(() => call('setKbSchema', input), t('noticeSchemaSaved'), t('noticeSchemaSaveFailed')),
     remove: (id: string) => withRefresh(() => call('deleteKb', { id }), t('noticeKbDeleted'), t('noticeKbDeleteFailed')),
     startIndex: (id: string, retryQuarantined = false) => withRefresh(
       () => call('index', { id, retryQuarantined }),

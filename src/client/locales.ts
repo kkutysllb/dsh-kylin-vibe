@@ -242,6 +242,15 @@ export const zh = {
   indexerStale: '配置已变更，建议重建',
   noticeProactiveSaved: '自动预检设置已保存',
   noticeProactiveFailed: '自动预检设置保存失败',
+  schemaEdit: '自定义 Schema',
+  schemaClose: '收起 Schema',
+  schemaHint: '本库自定义实体/关系类型（JSON；仅在抽取本库语料时生效，不改历史数据）。entityTypes / relationTypes 每项 { name, parent?, description? }：name 为小写蛇形且不得与内置类型冲突；parent 为同侧已有类型（层级仅用于提取归类，不做本体推理）。保存即严格校验。',
+  schemaSave: '校验并保存',
+  schemaClear: '清除（回内置类型）',
+  schemaInvalidJson: 'JSON 语法错误：{msg}',
+  schemaNotObject: 'schema 必须是 JSON 对象',
+  noticeSchemaSaved: '自定义 Schema 已保存',
+  noticeSchemaSaveFailed: 'Schema 保存失败',
 } as const
 
 export type DictKey = keyof typeof zh
@@ -483,6 +492,15 @@ export const en: Record<DictKey, string> = {
   indexerStale: 'config changed; rebuild recommended',
   noticeProactiveSaved: 'Proactive settings saved',
   noticeProactiveFailed: 'Failed to save proactive settings',
+  schemaEdit: 'Custom Schema',
+  schemaClose: 'Hide Schema',
+  schemaHint: 'Custom entity/relation types for this KB (JSON; only affects future extraction, never rewrites historical data). Each entityTypes / relationTypes item is { name, parent?, description? }: name is lower snake case and must not clash with built-in types; parent refers to an existing type on the same side (hierarchy is for extraction categorization only, no ontology reasoning). Saving runs strict validation.',
+  schemaSave: 'Validate & Save',
+  schemaClear: 'Clear (use built-in types)',
+  schemaInvalidJson: 'JSON syntax error: {msg}',
+  schemaNotObject: 'schema must be a JSON object',
+  noticeSchemaSaved: 'Custom schema saved',
+  noticeSchemaSaveFailed: 'Failed to save schema',
 }
 
 export const dictionaries = { zh, en }

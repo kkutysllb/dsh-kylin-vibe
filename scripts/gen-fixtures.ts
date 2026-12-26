@@ -299,7 +299,7 @@ function relZh(r: RelationType): string {
     tests: '测试',
     relates_to: '关联',
   }
-  return map[r]
+  return map[r] ?? r
 }
 
 // ── 代码语料生成：atlas ─────────────────────────────────────────────────────

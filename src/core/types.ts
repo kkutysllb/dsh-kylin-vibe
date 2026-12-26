@@ -7,6 +7,8 @@
 
 // ── 实体与关系 ───────────────────────────────────────────────────────────────
 
+import type { KbSchema } from './schema.ts'
+
 /** 抽取目标实体的封闭类型集（0203 §1.5 prompt 契约）。 */
 export const ENTITY_TYPES = [
   'module',
@@ -21,7 +23,9 @@ export const ENTITY_TYPES = [
   'external_dependency',
   'test',
 ] as const
-export type EntityType = (typeof ENTITY_TYPES)[number]
+/** 兼容 KB 级自定义 schema（0105 P1）：字面量联合保持补全与内置约束，
+ * 同时接受任意字符串（自定义类型名）；校验在 core/schema.ts 严格把关。 */
+export type EntityType = (typeof ENTITY_TYPES)[number] | (string & {})
 
 /** 关系类型的封闭集（0203 §1.5）。 */
 export const RELATION_TYPES = [
@@ -34,7 +38,7 @@ export const RELATION_TYPES = [
   'tests',
   'relates_to',
 ] as const
-export type RelationType = (typeof RELATION_TYPES)[number]
+export type RelationType = (typeof RELATION_TYPES)[number] | (string & {})
 
 /** 实体规范化键：lowercase + 去除非字母数字外的符号（保留 CJK）。 */
 export function normName(name: string): string {
@@ -305,6 +309,9 @@ export interface KnowledgeBase {
   readonly managed: KbManaged
   readonly createdAt: number
   readonly lastIndexedAt: number | null
+  /** P1：KB 级自定义 schema（可选；缺省/清理后为空 = 纯内置封闭类型集）。
+   * 持久化在 kbs.json 条目上（version 仍为 1），形态见 core/schema.ts KbSchema。 */
+  readonly schema?: KbSchema | null
 }
 
 // ── 索引进度（0207 §3.2 面板数据源）────────────────────────────────────────
@@ -558,6 +565,7 @@ export const ERROR_CODES = [
   'LLM_TIMEOUT',
   'CONTEXT_WINDOW',
   'SCHEMA_FUTURE',
+  'INVALID_SCHEMA',
 ] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]
 

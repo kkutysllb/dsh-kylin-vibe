@@ -196,6 +196,7 @@ export async function handleKbRpc(
           const status = await provider.status({ id: kb.id })
           return {
             ...kb,
+            schema: kb.schema ?? null,
             filesIndexed: status.files.indexed,
             stale: status.files.stale,
             entities: status.graph.entities,
@@ -233,6 +234,21 @@ export async function handleKbRpc(
         const roots = body['roots'] === undefined ? undefined : stringArray(body['roots'], 'roots', 16)
         const description = body['description'] === undefined ? undefined : optionalString(body['description'], 'description')
         return ok(provider.updateKb(id, { name, roots, description }))
+      }
+      case 'getKbSchema': {
+        const id = string(body['id'], 'id', 120)
+        if (typeof provider.getKbSchema !== 'function') return fail('INVALID', '当前 provider 不支持 KB schema')
+        return ok(provider.getKbSchema(id))
+      }
+      case 'setKbSchema': {
+        const id = string(body['id'], 'id', 120)
+        if (typeof provider.setKbSchema !== 'function') return fail('INVALID', '当前 provider 不支持 KB schema')
+        // schema：对象（严格校验）或 null（清除）；其它形态直接 INVALID_SCHEMA。
+        const raw = body['schema']
+        if (raw !== null && (typeof raw !== 'object' || raw === null || Array.isArray(raw))) {
+          return fail('INVALID_SCHEMA', 'schema 必须是对象或 null')
+        }
+        return ok(provider.setKbSchema(id, raw ?? null))
       }
       case 'deleteKb': {
         const id = string(body['id'], 'id', 120)

@@ -29,7 +29,8 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
   ABORTED: '已中止；索引进度已存档，可再次 graphrag_index 续跑。',
   LLM_TIMEOUT: '模型调用超时（该文件已跳过并标记失败）；索引会继续处理其余文件，稍后可单独重试。',
   CONTEXT_WINDOW: '文本块超出模型上下文窗口（已自动对半细分重试一次）；仍失败则该文件标记失败，索引继续。',
-  SCHEMA_FUTURE: '图谱数据由更新版本的插件创建；请先升级插件。',
+SCHEMA_FUTURE: '图谱数据由更新版本的插件创建；请先升级插件。',
+INVALID_SCHEMA: '自定义 Schema 不合法：类型名需为小写蛇形、不与内置/彼此冲突、层级父类须存在且无环、总量受限。请修正后重试。',
 }
 
 const CALLER_CWD_MESSAGE = '无法定位调用者工作区（需要活跃会话）(the caller workspace is unresolvable)'

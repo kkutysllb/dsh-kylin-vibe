@@ -8,7 +8,7 @@ import { BrowseReviewView } from './browse-review.tsx'
 import { PROACTIVE_MODE_ORDER } from './proactive-options.ts'
 
 import type { HostBridge, ModelCatalogEntry } from './bridge.ts'
-import type { KbView, ProactiveModeView, ProactiveView } from './protocol.ts'
+import type { KbView, ProactiveModeView, ProactiveView, SchemaViewKb } from './protocol.ts'
 import { sortKbs, type KbRuntime, type Translate } from './runtime.ts'
 
 export function KbManagerView(props: {
@@ -231,6 +231,7 @@ function CreateForm(props: {
 function KbCard(props: { readonly kb: KbView; readonly runtime: KbRuntime; readonly t: Translate }): React.ReactElement {
   const { kb, runtime, t } = props
   const [exploreOpen, setExploreOpen] = useState(false)
+  const [schemaOpen, setSchemaOpen] = useState(false)
   /** dry-run 预估（0207 §3.1）：索引前展示成本卡，确认后才启动。 */
   const [estimate, setEstimate] = useState<{ readonly files: number; readonly estCalls: number } | null | undefined>(undefined)
   const progress = kb.progress
@@ -337,11 +338,84 @@ function KbCard(props: { readonly kb: KbView; readonly runtime: KbRuntime; reado
         <button className='gv-btn gv-btn-primary' disabled={running || kb.managed === 'config' && kb.roots.length === 0} onClick={onIndexClick}>{t('index')}</button>
         {running && <button className='gv-btn gv-btn-danger' onClick={() => void runtime.cancel(kb.id)}>{t('cancelIndex')}</button>}
         <button className='gv-btn' onClick={() => setExploreOpen(open => !open)}>{exploreOpen ? t('closeExplore') : t('explore')}</button>
+        <button className='gv-btn' onClick={() => setSchemaOpen(open => !open)}>{schemaOpen ? t('schemaClose') : t('schemaEdit')}</button>
         <button className='gv-btn' disabled={kb.filesIndexed === 0 || running} onClick={() => void runtime.exportOkf(kb.id)}>{t('exportOkf')}</button>
         {kb.managed !== 'config' && <button className='gv-btn gv-btn-danger' onClick={forgetGraph}>{t('forgetGraph')}</button>}
         {kb.managed !== 'config' && <button className='gv-btn gv-btn-danger' onClick={remove}>{t('delete')}</button>}
       </div>
       {exploreOpen && <BrowseReviewView runtime={runtime} t={t} kbId={kb.id} roots={kb.roots} />}
+      {schemaOpen && <SchemaEditor kb={kb} runtime={runtime} t={t} />}
+    </div>
+  )
+}
+
+/** P1：KB 自定义 schema 编辑器（JSON 文本域 + 校验保存/清除）。
+ * 客户端只做 JSON 语法预检；结构/层级/冲突校验在服务端（INVALID_SCHEMA）。 */
+function SchemaEditor(props: { readonly kb: KbView; readonly runtime: KbRuntime; readonly t: Translate }): React.ReactElement {
+  const { kb, runtime, t } = props
+  const [loading, setLoading] = useState(true)
+  const [text, setText] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    void runtime.getSchema(kb.id)
+      .then(res => {
+        if (!alive) return
+        setText(res.schema === null ? EMPTY_TEMPLATE : JSON.stringify(res.schema, null, 2))
+        setLoading(false)
+      })
+      .catch(err => {
+        if (!alive) return
+        setError(err instanceof Error ? err.message : String(err))
+        setLoading(false)
+      })
+    return () => { alive = false }
+  }, [runtime, kb.id])
+
+  const EMPTY_TEMPLATE = '{\n  "entityTypes": [],\n  "relationTypes": []\n}'
+
+  const save = (): void => {
+    let parsed: unknown
+    try { parsed = JSON.parse(text) } catch (err) {
+      setError(t('schemaInvalidJson', { msg: err instanceof Error ? err.message : String(err) }))
+      return
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      setError(t('schemaNotObject'))
+      return
+    }
+    setError(null)
+    void runtime.setSchema({ id: kb.id, schema: parsed as SchemaViewKb })
+      .then(() => setError(null))
+      .catch(err => setError(err instanceof Error ? err.message : String(err)))
+  }
+
+  const clear = (): void => {
+    setError(null)
+    void runtime.setSchema({ id: kb.id, schema: null })
+      .then(() => setText(EMPTY_TEMPLATE))
+      .catch(err => setError(err instanceof Error ? err.message : String(err)))
+  }
+
+  return (
+    <div className='gv-form'>
+      <label>{t('schemaEdit')} — {kb.name}</label>
+      <div className='gv-sub'>{t('schemaHint')}</div>
+      {loading ? <div className='gv-sub'>{t('loading')}</div> : (
+        <textarea
+          value={text}
+          onChange={e => setText(e.target.value)}
+          rows={12}
+          spellCheck={false}
+          style={{ fontFamily: 'monospace', fontSize: 12 }}
+        />
+      )}
+      {error !== null && <div className='gv-error'>{error}</div>}
+      <div className='gv-actions'>
+        <button className='gv-btn gv-btn-primary' disabled={loading} onClick={save}>{t('schemaSave')}</button>
+        <button className='gv-btn' disabled={loading} onClick={clear}>{t('schemaClear')}</button>
+      </div>
     </div>
   )
 }

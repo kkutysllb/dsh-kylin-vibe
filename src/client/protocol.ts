@@ -10,6 +10,8 @@ export interface KbView {
   readonly managed: 'user' | 'config'
   readonly createdAt: number
   readonly lastIndexedAt: number | null
+  /** P1：KB 自定义 schema（null = 纯内置类型集）。 */
+  readonly schema?: SchemaViewKb | null
   readonly filesIndexed: number
   readonly stale: number
   readonly entities: number
@@ -19,6 +21,20 @@ export interface KbView {
   /** v0.2：累计 LLM 成本 / 索引器版本与配置指纹（旧 provider 可缺省）。 */
   readonly cost?: KbCostView
   readonly indexer?: KbIndexerView
+}
+
+/** KB 自定义 schema 视图（与 core/schema.ts KbSchema 同形；client 零宿主依赖）。 */
+export interface SchemaTypeDefView {
+  readonly name: string
+  readonly parent?: string
+  readonly description?: string
+}
+
+export interface SchemaViewKb {
+  readonly version: 1
+  readonly updatedAt: number
+  readonly entityTypes: readonly SchemaTypeDefView[]
+  readonly relationTypes: readonly SchemaTypeDefView[]
 }
 
 export interface KbCostView {
@@ -149,6 +165,12 @@ export interface UpdateKbInput {
   readonly name?: string
   readonly roots?: readonly string[]
   readonly description?: string
+}
+
+/** P1：保存 KB 自定义 schema（schema=null 清除；非法配置服务端返回 INVALID_SCHEMA）。 */
+export interface SetKbSchemaInput {
+  readonly id: string
+  readonly schema: SchemaViewKb | null
 }
 
 export interface ClientRpc {

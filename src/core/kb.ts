@@ -9,12 +9,15 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { coerceKbSchema, validateKbSchema, type KbSchema, type SchemaView } from './schema.ts'
 import { GraphRagError, normName, type KnowledgeBase, type KbManaged } from './types.ts'
 
 export interface KbInput {
   readonly name: string
   readonly roots: readonly string[]
   readonly description?: string | null
+  /** P1：可选 KB 自定义 schema（未受信输入；非法抛 INVALID_SCHEMA）。 */
+  readonly schema?: unknown
 }
 
 /** 用户可读名 → 存储目录 slug：保留 latin/数字，CJK 剥离（空则回落 kb）。 */
@@ -108,12 +111,15 @@ export class KbRegistry {
       id, name: input.name.trim(), roots: [...input.roots], description: input.description ?? null,
       managed, createdAt: Date.now(), lastIndexedAt: null,
     }
+    if (input.schema !== undefined) {
+      ;(kb as { -readonly [K in keyof KnowledgeBase]: KnowledgeBase[K] }).schema = normalizeKbSchemaField(input.schema)
+    }
     this.kbs.push(kb)
     this.save()
     return kb
   }
 
-  update(id: string, patch: { readonly name?: string; readonly roots?: readonly string[]; readonly description?: string | null }): KnowledgeBase {
+  update(id: string, patch: { readonly name?: string; readonly roots?: readonly string[]; readonly description?: string | null; readonly schema?: unknown | null }): KnowledgeBase {
     const kb = this.byId(id)
     if (kb === undefined) throw new GraphRagError('INVALID', `知识库不存在：${id}`)
     if (kb.managed === 'config') throw new GraphRagError('INVALID', '配置托管的知识库请修改 cordis.patch.yml 配置')
@@ -127,11 +133,26 @@ export class KbRegistry {
       roots: patch.roots ? [...patch.roots] : kb.roots,
       description: patch.description === undefined ? kb.description : patch.description,
     }
+    if (patch.schema !== undefined) {
+      ;(next as { -readonly [K in keyof KnowledgeBase]: KnowledgeBase[K] }).schema = normalizeKbSchemaField(patch.schema)
+    }
     this.kbs = this.kbs.map(k => (k.id === id ? next : k))
     this.save()
     return next
   }
 
+  /** P1：读 KB 自定义 schema（无配置/两侧全空返回 null = 纯内置类型集）。
+   * 读路径防御：外部进程写入的非法/漂移配置回落 null，不抛错。 */
+  schemaOf(id: string): KbSchema | null {
+    const kb = this.byId(id)
+    if (kb === undefined) throw new GraphRagError('INVALID', `知识库不存在：${id}`)
+    return coerceKbSchema(kb.schema)
+  }
+
+  /** P1：设置/清除 KB 自定义 schema。schema=null 清除；非法配置抛 INVALID_SCHEMA。 */
+  setSchema(id: string, schema: unknown): KnowledgeBase {
+    return this.update(id, { schema: schema === null ? null : schema })
+  }
   remove(id: string): void {
     const kb = this.byId(id)
     if (kb === undefined) throw new GraphRagError('INVALID', `知识库不存在：${id}`)
@@ -143,6 +164,13 @@ export class KbRegistry {
     this.kbs = this.kbs.map(k => (k.id === id ? { ...k, lastIndexedAt: at } : k))
     this.save()
   }
+}
+
+/** 归一化落库形态：null 清除；未受信输入严格校验（INVALID_SCHEMA）。 */
+function normalizeKbSchemaField(schema: unknown): KbSchema | null {
+  if (schema === null) return null
+  const parsed = validateKbSchema(schema)
+  return parsed.entityTypes.length === 0 && parsed.relationTypes.length === 0 ? null : parsed
 }
 
 /** 旧 `workspaces/<hash>/` 布局 → KB（0207 §2.1 迁移）。仅当 kbs.json 不存在时执行。 */

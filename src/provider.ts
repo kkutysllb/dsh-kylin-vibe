@@ -328,6 +328,17 @@ export class LocalGraphRagProvider implements GraphRagProvider {
     return this.registry.update(id, patch)
   }
 
+  /** P1：读 KB 自定义 schema（无配置返回 { schema: null } = 纯内置类型集）。 */
+  getKbSchema(id: string): { readonly schema: import('./core/schema.ts').KbSchema | null } {
+    return { schema: this.registry.schemaOf(id) }
+  }
+
+  /** P1：设置/清除 KB 自定义 schema。schema=null 清除；非法配置抛 INVALID_SCHEMA。
+   * 更新 schema 不要求重建图谱（旧图谱中的历史类型字符串保持可读），仅影响后续抽取。 */
+  setKbSchema(id: string, schema: unknown): KnowledgeBase {
+    return this.registry.setSchema(id, schema)
+  }
+
   deleteKb(id: string): ForgetReport {
     const before = this.storeById(id).counts()
     this.stores.get(id)?.close()
@@ -644,6 +655,7 @@ export class LocalGraphRagProvider implements GraphRagProvider {
       excludes: this.config.excludes,
       chunk: this.config.chunk,
       extract: this.config.extract,
+      schema: this.registry.schemaOf(kb.id),
       community: this.config.community,
       codeExtract: this.config.codeExtract,
     }
@@ -795,6 +807,7 @@ export class LocalGraphRagProvider implements GraphRagProvider {
       excludes: this.config.excludes,
       chunk: this.config.chunk,
       extract: this.config.extract,
+      schema: this.registry.schemaOf(kb.id),
       community: this.config.community,
       codeExtract: this.config.codeExtract,
     }

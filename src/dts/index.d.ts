@@ -109,6 +109,8 @@ export interface GraphRagProvider {
   listKbs(): readonly KnowledgeBase[]
   createKb(input: { readonly name: string; readonly roots: readonly string[]; readonly description?: string }): KnowledgeBase
   updateKb(id: string, patch: { readonly name?: string; readonly roots?: readonly string[]; readonly description?: string | null }): KnowledgeBase
+  getKbSchema?(id: string): { readonly schema: { readonly version: 1; readonly updatedAt: number; readonly entityTypes: readonly { readonly name: string; readonly parent?: string; readonly description?: string }[]; readonly relationTypes: readonly { readonly name: string; readonly parent?: string; readonly description?: string }[] } | null }
+  setKbSchema?(id: string, schema: unknown): KnowledgeBase
   deleteKb(id: string): ForgetReport
   status(target?: KbRef): Promise<IndexStatus>
   index(target: KbRef, opts: IndexOptions, signal: AbortSignal, sessionId?: string): Promise<IndexReport>

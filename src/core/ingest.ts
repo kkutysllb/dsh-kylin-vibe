@@ -39,6 +39,8 @@ export interface IngestConfig {
   readonly community?: { readonly recomputeThreshold?: number }
   /** v0.2 代码文件抽取策略：hybrid（默认）= 确定性结构边 + LLM；deterministic = 只跑确定性（零 LLM）；llm = 旧行为。 */
   readonly codeExtract?: CodeExtractMode
+  /** P1：KB 自定义 schema（注入抽取提示词 + 扩大解析接受集；缺省 = 纯内置）。 */
+  readonly schema?: import('./schema.ts').SchemaView | null
 }
 
 export type CodeExtractMode = 'llm' | 'hybrid' | 'deterministic'
@@ -239,7 +241,7 @@ export async function runIngest(
 
     for (const chunkRow of store.getChunks(srcId)) {
       if (signal?.aborted) return { aborted: true, fileFailed, fileQuarantined, llmCalls, tokensIn, tokensOut, quarantined: q }
-      const res = await extractChunk(deps.llm, chunkRow.text, f.path, cfg.extract, signal)
+      const res = await extractChunk(deps.llm, chunkRow.text, f.path, { ...cfg.extract, schema: cfg.schema }, signal)
       llmCalls += res.llmCalls
       // M2 成本口径：直接采用 extractor 报告的输入/输出 token（成功也如实记账）
       tokensIn += res.inputTokens
@@ -262,7 +264,7 @@ export async function runIngest(
         // 半块再失败按原语义隔离/记失败，文件继续
         for (const half of halveChunk(chunkRow.text)) {
           if (signal?.aborted) return { aborted: true, fileFailed, fileQuarantined, llmCalls, tokensIn, tokensOut, quarantined: q }
-          const sub = await extractChunk(deps.llm, half.text, f.path, cfg.extract, signal)
+          const sub = await extractChunk(deps.llm, half.text, f.path, { ...cfg.extract, schema: cfg.schema }, signal)
           llmCalls += sub.llmCalls
           tokensIn += sub.inputTokens
           tokensOut += sub.outputTokens
@@ -326,7 +328,7 @@ export async function runIngest(
       const imageRes = await extractImage(
         vision,
         { data: new Uint8Array(readFileSync(f.absPath)), mime, name: f.path.split('/').pop() ?? f.path },
-        f.path, cfg.extract, signal,
+        f.path, { ...cfg.extract, schema: cfg.schema }, signal,
       )
       cost.llmCalls += imageRes.llmCalls
       cost.tokensIn += imageRes.inputTokens

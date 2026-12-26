@@ -104,6 +104,9 @@ export interface GraphRagProvider {
   listKbs(): readonly import('./core/types.ts').KnowledgeBase[]
   createKb(input: { readonly name: string; readonly roots: readonly string[]; readonly description?: string }): import('./core/types.ts').KnowledgeBase
   updateKb(id: string, patch: { readonly name?: string; readonly roots?: readonly string[]; readonly description?: string | null }): import('./core/types.ts').KnowledgeBase
+  /** P1：KB 级自定义 schema（读/设置；无配置 = { schema: null }）。 */
+  getKbSchema?(id: string): { readonly schema: import('./core/schema.ts').KbSchema | null }
+  setKbSchema?(id: string, schema: unknown): import('./core/types.ts').KnowledgeBase
   deleteKb(id: string): ForgetReport
   // ── 检索面（status 不传 target = 总览；query/traverse 缺省 = 默认解析链，
   // cwd 参与解析：caller 工作区命中唯一 KB 的 roots 时自动选中）──

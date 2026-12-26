@@ -9,6 +9,7 @@
 import { z } from 'zod'
 
 import { estimateTokens } from './chunker.ts'
+import { knownTypeSets, type SchemaTypeDef, type SchemaView } from './schema.ts'
 import { ENTITY_TYPES, RELATION_TYPES, GraphRagError, normName, type EntityType, type ExtractedItem, type RelationType } from './types.ts'
 
 // ── LLM 抽象 ─────────────────────────────────────────────────────────────────
@@ -30,6 +31,27 @@ export const EXTRACTION_SYSTEM = `你是代码库知识抽取器。从给定文�
 
 export function buildExtractionUser(chunkText: string, sourcePath: string): string {
   return `来源：${sourcePath}\n\n${chunkText}`
+}
+
+/** P1：自定义类型段（注入 EXTRACTION_SYSTEM 尾部）。无自定义 = 空串，
+ * 保证默认提示词逐字节等于 EXTRACTION_SYSTEM（旧行为/旧测试兼容）。 */
+export function schemaPromptSection(schema: SchemaView | null | undefined): string {
+  if (schema === null || schema === undefined) return ''
+  const parts: string[] = []
+  const renderSide = (title: string, defs: readonly SchemaTypeDef[]): void => {
+    if (defs.length === 0) return
+    const lines = defs.map(d => `  - ${d.name}${d.parent !== undefined ? `（父类：${d.parent}）` : ''}${d.description !== undefined ? `：${d.description}` : ''}`)
+    parts.push(`${title}:\n${lines.join('\n')}`)
+  }
+  renderSide('本库扩展实体类型', schema.entityTypes)
+  renderSide('本库扩展关系类型', schema.relationTypes)
+  if (parts.length === 0) return ''
+  return `\n\n本知识库自定义了扩展类型（封闭集之外额外可用；优先选最贴切的类型，拿不准就用内置类型）：\n${parts.join('\n')}`
+}
+
+/** 带自定义 schema 的抽取 system：无自定义 = EXTRACTION_SYSTEM 原文。 */
+export function buildExtractionSystem(schema: SchemaView | null | undefined): string {
+  return EXTRACTION_SYSTEM + schemaPromptSection(schema)
 }
 
 // ── 输出解析（纯函数）───────────────────────────────────────────────────────
@@ -130,29 +152,24 @@ export interface ParsedExtraction {
 
 /** 解析 + 逐条校验：封闭类型集外/置信度越界的条目丢弃并计数，
  * 合法条目按 minConfidence 过滤（0203 §1.5 步骤 3/4）。 */
-export function validateExtraction(rawObj: unknown, minConfidence: number): ParsedExtraction {
+export function validateExtraction(rawObj: unknown, minConfidence: number, schema?: SchemaView | null): ParsedExtraction {
   const parsed = RawOutput.safeParse(rawObj)
   if (!parsed.success) return { items: { entities: [], relations: [] }, dropped: 0 }
+  const known = knownTypeSets(schema)
   let dropped = 0
   const entities = []
   for (const e of parsed.data.entities) {
-    if (!isEntityType(e.t) || !inConfidence(e.c) || e.c < minConfidence) { dropped++; continue }
+    if (!known.entities.has(e.t) || !inConfidence(e.c) || e.c < minConfidence) { dropped++; continue }
     entities.push({ n: e.n, t: e.t as EntityType, d: e.d ?? null, c: e.c })
   }
   const relations = []
   for (const r of parsed.data.relations) {
-    if (!isRelationType(r.r) || !inConfidence(r.c) || r.c < minConfidence) { dropped++; continue }
+    if (!known.relations.has(r.r) || !inConfidence(r.c) || r.c < minConfidence) { dropped++; continue }
     relations.push({ s: r.s, r: r.r as RelationType, o: r.o, d: r.d ?? null, c: r.c })
   }
   return { items: { entities, relations }, dropped }
 }
 
-function isEntityType(t: string): t is EntityType {
-  return (ENTITY_TYPES as readonly string[]).includes(t)
-}
-function isRelationType(r: string): r is RelationType {
-  return (RELATION_TYPES as readonly string[]).includes(r)
-}
 function inConfidence(c: number): boolean {
   return Number.isFinite(c) && c > 0 && c <= 1
 }
@@ -219,10 +236,11 @@ export async function extractImage(
   }
 
   let raw: string
+  const visionSystem = VISION_SYSTEM + schemaPromptSection(opts.schema)
   const user = `来源：${sourcePath}\n\n请观察这张图片并抽取实体与关系。`
-  inputTokens = estimateTokens(VISION_SYSTEM) + estimateTokens(user)
+  inputTokens = estimateTokens(visionSystem) + estimateTokens(user)
   try {
-    raw = await vision.complete(VISION_SYSTEM, user, ref, signal)
+    raw = await vision.complete(visionSystem, user, ref, signal)
   } catch (err) {
     return { ok: false, errorCode: 'LLM_ERROR', detail: err instanceof Error ? err.message : String(err), rawOutput: null, llmCalls: 1, inputTokens, outputTokens: 0 }
   }
@@ -255,7 +273,7 @@ export async function extractImage(
       }
       return { ok: false, errorCode: 'PARSE_FAILED', detail: lastError, rawOutput: raw, llmCalls, inputTokens, outputTokens }
     }
-    const { items, dropped } = validateExtraction(obj, minConfidence)
+    const { items, dropped } = validateExtraction(obj, minConfidence, opts.schema)
     if (items.entities.length === 0 && items.relations.length === 0) {
       if (dropped > 0) return { ok: false, errorCode: 'PARSE_FAILED', detail: `${dropped} 条目未通过校验被全部丢弃`, rawOutput: raw, llmCalls, inputTokens, outputTokens }
       return { ok: false, errorCode: 'EMPTY', detail: '图片中无可抽取的实体或关系', rawOutput: raw, llmCalls, inputTokens, outputTokens }
@@ -270,6 +288,8 @@ export async function extractImage(
 export interface ExtractChunkOptions {
   readonly minConfidence?: number
   readonly repairRetries?: number
+  /** P1：KB 自定义 schema（提示词注入 + 解析接受集）；缺省 = 纯内置。 */
+  readonly schema?: SchemaView | null
 }
 
 export type ExtractChunkResult =
@@ -293,7 +313,7 @@ export async function extractChunk(
 ): Promise<ExtractChunkResult> {
   const minConfidence = opts.minConfidence ?? 0.6
   const retries = opts.repairRetries ?? 1
-  const system = EXTRACTION_SYSTEM
+  const system = buildExtractionSystem(opts.schema)
   const user = buildExtractionUser(chunkText, sourcePath)
   // M2 成本口径：inputTokens = system+user 估算；修复重试逐次累加
   let inputTokens = estimateTokens(system) + estimateTokens(user)
@@ -332,7 +352,7 @@ export async function extractChunk(
       }
       return { ok: false, errorCode: 'PARSE_FAILED', detail: lastError, rawOutput: raw, llmCalls, inputTokens, outputTokens }
     }
-    const { items, dropped } = validateExtraction(obj, minConfidence)
+    const { items, dropped } = validateExtraction(obj, minConfidence, opts.schema)
     if (items.entities.length === 0 && items.relations.length === 0) {
       // 合法 JSON 但全空：可能是"确实没有可抽项"（合法）或格式漂移（可疑）。
       // dropped > 0 说明有条目被丢弃 → SCHEMA_INVALID 语义并入 PARSE_FAILED 记录。
