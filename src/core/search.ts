@@ -8,6 +8,10 @@
  */
 
 import { estimateTokens } from './chunker.ts'
+import {
+  buildCommunityHierarchy, descendantLeaves, ensureUpperSummaries,
+  type HierarchyOptions, type UpperSummaryInput,
+} from './community-hierarchy.ts'
 import type { SqliteGraphStore } from './graphstore.ts'
 import { extractTerms, shortCjkTerms } from './lexical.ts'
 import { runPpr, type PprEdge } from './ppr.ts'
@@ -323,15 +327,39 @@ export interface GlobalOptions {
   readonly scorer?: GlobalScorer
   readonly topCommunities?: number
   readonly maxTokens?: number
+  /** v0.3 P2 动态选层：auto=层级存在且叶层摘要超阈值时「粗选上层→下钻」
+   * （缺省）；leaf=仅叶层摘要（旧行为）；all=平铺打分全部摘要（v0.2 行为）。 */
+  readonly layer?: 'auto' | 'leaf' | 'all'
+  /** auto 动态选层的触发阈值：叶层摘要数超过该值才启用（缺省 30；更小走旧路径）。 */
+  readonly dynamicThreshold?: number
+  /** 每个入围上层社区额外下钻带入的最佳后代叶社区数（缺省 2）。 */
+  readonly drillPerEntry?: number
+  /** 入围粗选的上层社区数（缺省 3）。 */
+  readonly entryCommunities?: number
+  /** 层级构建参数（透传 buildCommunityHierarchy；小库缺省不建层）。 */
+  readonly hierarchy?: HierarchyOptions
+  /** 上层摘要懒生成器（缺省本地聚合，零 LLM；传入即每社区计一次 LLM 调用）。 */
+  readonly upperSummarizer?: (input: UpperSummaryInput) => Promise<string> | string
 }
 
 export async function searchGlobal(store: SqliteGraphStore, question: string, opts: GlobalOptions = {}): Promise<EvidencePack> {
   const scorer = opts.scorer ?? lexicalGlobalScorer
   const topN = opts.topCommunities ?? 5
   const maxTokens = opts.maxTokens ?? 6000
+  const layer = opts.layer ?? 'auto'
+  const dynamicThreshold = opts.dynamicThreshold ?? 30
 
-  const summaries = store.allSummaries()
-  if (summaries.length === 0) throw new GraphRagError('NOT_INDEXED', '尚无社区摘要（先建图并生成摘要）')
+  const summariesAll = store.allSummaries()
+  if (summariesAll.length === 0) throw new GraphRagError('NOT_INDEXED', '尚无社区摘要（先建图并生成摘要）')
+
+  // 叶层摘要 = level 0 社区的摘要（无层级时与全部摘要一致 → 旧路径完全兼容）
+  const commById = new Map(store.listCommunities().map(c => [c.id, c] as const))
+  const leafSummaries = summariesAll.filter(s => (commById.get(s.communityId)?.level ?? 0) === 0)
+  const summariesById = new Map(summariesAll.map(s => [s.communityId, s] as const))
+  const useDynamic = layer === 'auto'
+    && store.communitiesAtLevel(1).length > 0
+    && leafSummaries.length > dynamicThreshold
+  const summaries = useDynamic ? leafSummaries : summariesAll
 
   // ≤8 个社区：全部直进证据包，零 LLM（0203 §2.2 第 1 步）
   let ranked: { s: (typeof summaries)[number]; score: number }[]
@@ -350,7 +378,54 @@ export async function searchGlobal(store: SqliteGraphStore, question: string, op
       .map(s => ({ s, score: scorer.score(question, s.summary) }))
       .sort((a, b) => b.score - a.score || a.s.communityId - b.s.communityId)
   }
-  const picked = summaries.length <= 8 ? ranked : ranked.slice(0, topN)
+  let picked = summaries.length <= 8 ? ranked : ranked.slice(0, topN)
+
+  // ── 动态选层（auto 且层级/摘要超阈值）：粗选上层入围 → 按需下钻叶层 ──
+  let hierarchyMeta: {
+    enabled: boolean; levels: number; entryCommunities: number; drilled: number; upperSummariesGenerated: number
+  } | undefined = undefined
+  let entryIds: number[] = []
+  if (useDynamic) {
+    try {
+      const built = buildCommunityHierarchy(store, opts.hierarchy)
+      // 上层打分 = 后代叶摘要得分的最大值（聚合，零额外 LLM 调用）
+      const leafScore = new Map(ranked.map(r => [r.s.communityId, r.score] as const))
+      const entryN = opts.entryCommunities ?? 3
+      const entries = store.listCommunities().filter(c => c.level > 0)
+        .map(c => ({ c, score: Math.max(0, ...descendantLeaves(store, c.id).map(l => leafScore.get(l.id) ?? 0)) }))
+        .sort((a, b) => b.score - a.score || a.c.id - b.c.id)
+        .slice(0, entryN)
+      // 下钻：每个入围上层补其最佳后代叶社区（不挤掉全局 top，追加在尾部）
+      const drillN = opts.drillPerEntry ?? 2
+      const pickedIds = new Set(picked.map(p => p.s.communityId))
+      const drilled: { s: (typeof summaries)[number]; score: number }[] = []
+      for (const e of entries) {
+        const extra = descendantLeaves(store, e.c.id)
+          .map(l => ({ id: l.id, score: leafScore.get(l.id) ?? 0 }))
+          .filter(x => x.score > 0 && !pickedIds.has(x.id))
+          .sort((a, b) => b.score - a.score || a.id - b.id)
+          .slice(0, drillN)
+        for (const x of extra) {
+          const s = summariesById.get(x.id)
+          if (!s) continue
+          pickedIds.add(x.id)
+          drilled.push({ s, score: x.score })
+        }
+      }
+      // 上层摘要懒生成（缺省本地聚合，零 LLM）
+      const lazy = await ensureUpperSummaries(store, entries.map(e => e.c.id),
+        opts.upperSummarizer !== undefined ? { summarize: opts.upperSummarizer } : {})
+      hierarchyMeta = {
+        enabled: entries.length > 0, levels: built.levels, entryCommunities: entries.length,
+        drilled: drilled.length, upperSummariesGenerated: lazy.generated,
+      }
+      entryIds = entries.map(e => e.c.id)
+      picked = [...picked, ...drilled]
+    } catch {
+      // 层级路径任何异常 → 回落旧的全摘要打分路径（检索可用性优先）
+      hierarchyMeta = { enabled: false, levels: 0, entryCommunities: 0, drilled: 0, upperSummariesGenerated: 0 }
+    }
+  }
 
   const communities: EvidenceCommunity[] = []
   const entities: EvidenceEntity[] = []
@@ -363,10 +438,22 @@ export async function searchGlobal(store: SqliteGraphStore, question: string, op
       for (const c of store.chunksForEntities([e.id], 1)) chunks.push(toEvidenceChunk(c))
     }
   }
+  // 入围上层社区的摘要（聚合/懒生成，二手信息）进证据包
+  if (entryIds.length > 0) {
+    const fresh = new Map(store.allSummaries().map(s => [s.communityId, s] as const))
+    for (const id of entryIds) {
+      const s = fresh.get(id)
+      if (!s) continue
+      communities.push({ summary: s.summary, note: '上层社区聚合/懒生成摘要（二手），引用需回到 chunks' as EvidenceCommunity['note'], top: s.entitiesTop })
+    }
+  }
   return {
     mode: 'global', question,
     entities, relations: [], chunks: fitTokenBudget(chunks, maxTokens), communities,
-    meta: { mode: 'global', seedHits: 0, pprIterations: null, llmCalls, tokensIn, tokensOut, coverage: coverageOf(store) },
+    meta: {
+      mode: 'global', seedHits: 0, pprIterations: null, llmCalls, tokensIn, tokensOut, coverage: coverageOf(store),
+      ...(hierarchyMeta !== undefined ? { communityHierarchy: hierarchyMeta } : {}),
+    },
   }
 }
 

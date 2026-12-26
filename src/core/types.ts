@@ -127,6 +127,8 @@ export interface Community {
   readonly id: number
   /** 预留分层（ADR-4）：一期恒为 0。 */
   readonly level: number
+  /** v0.3 P2 多层级：父社区 id（叶层/单层为 null；可选字段保持旧构造兼容）。 */
+  readonly parentId?: number | null
   readonly label: number
   /** 成员规范名集合的排序 hash——摘要缓存失效判断（0203 §1.7）。 */
   readonly fingerprint: string
@@ -266,6 +268,14 @@ export interface QueryMeta {
   readonly relationsDownweighted?: number
   /** v0.3 schema v4：本次查询生效的 asOf（ISO 8601 字符串）；缺省 = 只看当前有效版本。 */
   readonly asOf?: string
+  /** v0.3 P2：动态选层诊断（global auto 路径；其余缺省）。 */
+  readonly communityHierarchy?: {
+    readonly enabled: boolean
+    readonly levels: number
+    readonly entryCommunities: number
+    readonly drilled: number
+    readonly upperSummariesGenerated: number
+  }
 }
 
 /** local/global 查询的统一证据包（0204 §2.1）。分级呈现：结构理解层

@@ -443,6 +443,7 @@ export class SqliteGraphStore {
     const commCols = this.db.prepare('PRAGMA table_info(community)').all() as Array<{ name: string }>
     if (!commCols.some(c => c.name === 'stable_key')) this.db.exec('ALTER TABLE community ADD COLUMN stable_key TEXT')
     this.upgradeRelationTableV4()
+    this.ensureCommunityParentId()
     this.db.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run('merge_rule_version', MERGE_RULE_VERSION)
     if (version < SCHEMA_VERSION) {
       this.db.exec('BEGIN IMMEDIATE')
@@ -497,6 +498,16 @@ export class SqliteGraphStore {
         recorded_at = ${now}
       WHERE valid_from IS NULL;
     `)
+  }
+
+  /** v0.3 P2 多层级社区：community.parent_id 幂等追加列。
+   * 不在此处 bump SCHEMA_VERSION（并行「增量重算/稳定身份」切片也各自加列，
+   * 由 lead 合并时统一折进 v4 迁移；本列为纯增量、重复打开安全）。 */
+  private ensureCommunityParentId(): void {
+    const cols = this.db.prepare('PRAGMA table_info(community)').all() as Array<{ name: string }>
+    if (!cols.some(c => c.name === 'parent_id')) {
+      this.db.exec('ALTER TABLE community ADD COLUMN parent_id INTEGER REFERENCES community(id) ON DELETE SET NULL')
+    }
   }
 
   /** v1→v2 回填：由现有 mention（来源→实体）与 relation_evidence（来源→关系；
@@ -1440,9 +1451,9 @@ export class SqliteGraphStore {
 
   // ── 社区（读/写；重算随 lpa.ts 于 W4 提供）───────────────────────────────
 
-  putCommunity(c: Omit<Community, 'id'> & { readonly stableKey?: string | null }): number {
-    const res = this.db.prepare('INSERT INTO community (level, label, fingerprint, member_count, stable_key) VALUES (?, ?, ?, ?, ?)')
-      .run(BigInt(c.level), BigInt(c.label), c.fingerprint, BigInt(c.memberCount), c.stableKey ?? null)
+  putCommunity(c: Omit<Community, 'id'> & { readonly stableKey?: string | null; readonly parentId?: number | null }): number {
+    const res = this.db.prepare('INSERT INTO community (level, label, fingerprint, member_count, stable_key, parent_id) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(BigInt(c.level), BigInt(c.label), c.fingerprint, BigInt(c.memberCount), c.stableKey ?? null, c.parentId == null ? null : BigInt(c.parentId))
     return Number(res.lastInsertRowid)
   }
 
@@ -1523,7 +1534,51 @@ export class SqliteGraphStore {
       label: Number(r.label as number | bigint), fingerprint: r.fingerprint as string,
       memberCount: Number(r.member_count as number | bigint),
       stableKey: (r.stable_key as string | null | undefined) ?? null,
+      parentId: r.parent_id == null ? null : Number(r.parent_id as number | bigint),
     }))
+  }
+
+  communityById(id: number): Community | null {
+    const r = this.db.prepare('SELECT * FROM community WHERE id = ?').get(BigInt(id)) as Record<string, unknown> | undefined
+    if (!r) return null
+    return {
+      id: Number(r.id as number | bigint), level: Number(r.level as number | bigint),
+      label: Number(r.label as number | bigint), fingerprint: r.fingerprint as string,
+      memberCount: Number(r.member_count as number | bigint),
+      parentId: r.parent_id == null ? null : Number(r.parent_id as number | bigint),
+    }
+  }
+
+  /** 某层级的社区（0=叶层/单层；v0.3 P2）。 */
+  communitiesAtLevel(level: number): readonly Community[] {
+    const rows = this.db.prepare('SELECT * FROM community WHERE level = ? ORDER BY id').all(BigInt(level)) as Array<Record<string, unknown>>
+    return rows.map(r => ({
+      id: Number(r.id as number | bigint), level: Number(r.level as number | bigint),
+      label: Number(r.label as number | bigint), fingerprint: r.fingerprint as string,
+      memberCount: Number(r.member_count as number | bigint),
+      parentId: r.parent_id == null ? null : Number(r.parent_id as number | bigint),
+    }))
+  }
+
+  childCommunities(parentId: number): readonly Community[] {
+    const rows = this.db.prepare('SELECT * FROM community WHERE parent_id = ? ORDER BY id').all(BigInt(parentId)) as Array<Record<string, unknown>>
+    return rows.map(r => ({
+      id: Number(r.id as number | bigint), level: Number(r.level as number | bigint),
+      label: Number(r.label as number | bigint), fingerprint: r.fingerprint as string,
+      memberCount: Number(r.member_count as number | bigint),
+      parentId: r.parent_id == null ? null : Number(r.parent_id as number | bigint),
+    }))
+  }
+
+  setCommunityParent(childId: number, parentId: number): void {
+    this.db.prepare('UPDATE community SET parent_id = ? WHERE id = ?').run(BigInt(parentId), BigInt(childId))
+  }
+
+  /** 仅清上层社区（level>0）：叶层/实体归属/叶层摘要不受影响；上层摘要级联删除。 */
+  clearUpperCommunities(): void {
+    this.tx(() => {
+      this.db.prepare('DELETE FROM community WHERE level > 0').run()
+    })
   }
 
   putSummary(s: CommunitySummaryInput): void {
